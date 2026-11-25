@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-import {FlowShieldExecutor, ISwapRouter02} from "../contracts/FlowShieldExecutor.sol";
+import {FlowShieldExecutor, ISwapRouter02, IExactOutputRouter} from "../contracts/FlowShieldExecutor.sol";
 
 interface Vm {
     function chainId(uint256 value) external;
@@ -26,6 +26,12 @@ contract TestToken {
 
     function approve(address spender, uint256 amount) external returns (bool) {
         allowance[msg.sender][spender] = amount;
+        return true;
+    }
+
+    function transfer(address to, uint256 amount) external returns (bool) {
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
         return true;
     }
 
@@ -55,6 +61,13 @@ contract TestRouter is ISwapRouter02 {
 
     function setBehavior(Behavior value) external {
         behavior = value;
+    }
+
+    function exactOutputSingle(IExactOutputRouter.ExactOutputSingleParams calldata params) external returns (uint256) {
+        uint256 spent = params.amountInMaximum - 1;
+        require(TestToken(params.tokenIn).transferFrom(msg.sender, address(this), spent));
+        TestToken(params.tokenOut).mint(params.recipient, params.amountOut);
+        return spent;
     }
 
     function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256 amountOut) {
@@ -140,6 +153,19 @@ contract FlowShieldExecutorTest {
         require(tokenIn == address(quote) && tokenOut == address(base));
         require(fee == 3000 && recipient == TREASURY);
         require(inAmount == QUOTE_CAP && minOut == 90 ether && limit == 0);
+    }
+
+    function testExactBaseBuyRefundsAndConsumesPlan() external {
+        _unpause();
+        vm.prank(OPERATOR);
+        uint256 spent = executor.buyExactBase(EXECUTION, BASE_CAP, QUOTE_CAP, block.timestamp);
+        require(spent == QUOTE_CAP - 1);
+        require(quote.balanceOf(TREASURY) == 150_000_000 - spent);
+        require(base.balanceOf(TREASURY) == 300 ether + BASE_CAP);
+        require(quote.allowance(address(executor), address(router)) == 0);
+        vm.expectRevert(FlowShieldExecutor.DuplicateExecutionId.selector);
+        vm.prank(OPERATOR);
+        executor.execute(EXECUTION, false, 1, 1, block.timestamp);
     }
 
     function testSellSendsQuoteOnlyToTreasuryAndRevokesAllowance() external {

@@ -3,6 +3,7 @@ pragma solidity 0.8.24;
 
 interface IERC20 {
     function balanceOf(address account) external view returns (uint256);
+    function transfer(address to, uint256 amount) external returns (bool);
     function transferFrom(address from, address to, uint256 amount) external returns (bool);
     function approve(address spender, uint256 amount) external returns (bool);
 }
@@ -21,7 +22,20 @@ interface ISwapRouter02 {
     function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256 amountOut);
 }
 
-/// @notice Executes bounded exact-input swaps from a fixed treasury through a fixed pool route.
+interface IExactOutputRouter {
+    struct ExactOutputSingleParams {
+        address tokenIn;
+        address tokenOut;
+        uint24 fee;
+        address recipient;
+        uint256 amountOut;
+        uint256 amountInMaximum;
+        uint160 sqrtPriceLimitX96;
+    }
+    function exactOutputSingle(ExactOutputSingleParams calldata params) external payable returns (uint256 amountIn);
+}
+
+/// @notice Executes bounded swaps from a fixed treasury through a fixed pool route.
 contract FlowShieldExecutor {
     error InvalidConfiguration();
     error WrongChain();
@@ -107,6 +121,19 @@ contract FlowShieldExecutor {
         external
         returns (uint256 amountOut)
     {
+        _begin(executionId, deadline);
+        uint256 inputLimit = buyBase ? maxQuoteInput : maxBaseInput;
+        if (amountIn == 0 || amountIn > inputLimit || minAmountOut == 0) revert InvalidAmount();
+
+        address tokenIn = buyBase ? quote : base;
+        address tokenOut = buyBase ? base : quote;
+        amountOut = _swap(tokenIn, tokenOut, amountIn, minAmountOut);
+        executing = false;
+
+        emit SwapExecuted(executionId, buyBase, amountIn, amountOut);
+    }
+
+    function _begin(bytes32 executionId, uint256 deadline) private {
         if (msg.sender != operator) revert Unauthorized();
         if (executing) revert ReentrantCall();
         if (paused) revert Paused();
@@ -115,17 +142,33 @@ contract FlowShieldExecutor {
         if (executionId == bytes32(0)) revert InvalidExecutionId();
         if (usedExecutionIds[executionId]) revert DuplicateExecutionId();
 
-        uint256 inputLimit = buyBase ? maxQuoteInput : maxBaseInput;
-        if (amountIn == 0 || amountIn > inputLimit || minAmountOut == 0) revert InvalidAmount();
-
         executing = true;
         usedExecutionIds[executionId] = true;
-        address tokenIn = buyBase ? quote : base;
-        address tokenOut = buyBase ? base : quote;
-        amountOut = _swap(tokenIn, tokenOut, amountIn, minAmountOut);
-        executing = false;
+    }
 
-        emit SwapExecuted(executionId, buyBase, amountIn, amountOut);
+    /// Buy exactly the base quantity eligible for the CEX hedge, returning unused quote to treasury.
+    function buyExactBase(bytes32 executionId, uint256 amountOut, uint256 maxIn, uint256 deadline)
+        external returns (uint256 spent)
+    {
+        _begin(executionId, deadline);
+        if (amountOut == 0 || amountOut > maxBaseInput || maxIn == 0 || maxIn > maxQuoteInput) revert InvalidAmount();
+        uint256 startQuote = IERC20(quote).balanceOf(address(this));
+        uint256 treasuryQuote = IERC20(quote).balanceOf(treasury);
+        uint256 treasuryBase = IERC20(base).balanceOf(treasury);
+        _checkedTokenCall(quote, abi.encodeCall(IERC20.transferFrom, (treasury, address(this), maxIn)));
+        if (IERC20(quote).balanceOf(address(this)) != startQuote + maxIn) revert UnexpectedInputBalance();
+        _checkedTokenCall(quote, abi.encodeCall(IERC20.approve, (router, maxIn)));
+        spent = IExactOutputRouter(router).exactOutputSingle(
+            IExactOutputRouter.ExactOutputSingleParams(quote, base, fee, treasury, amountOut, maxIn, 0)
+        );
+        _checkedTokenCall(quote, abi.encodeCall(IERC20.approve, (router, 0)));
+        if (spent == 0 || spent > maxIn) revert InvalidAmount();
+        if (spent < maxIn) _checkedTokenCall(quote, abi.encodeCall(IERC20.transfer, (treasury, maxIn - spent)));
+        if (IERC20(quote).balanceOf(address(this)) != startQuote ||
+            IERC20(quote).balanceOf(treasury) + spent != treasuryQuote) revert UnexpectedInputBalance();
+        if (IERC20(base).balanceOf(treasury) != treasuryBase + amountOut) revert InsufficientOutput();
+        executing = false;
+        emit SwapExecuted(executionId, true, spent, amountOut);
     }
 
     function _swap(address tokenIn, address tokenOut, uint256 amountIn, uint256 minAmountOut)
