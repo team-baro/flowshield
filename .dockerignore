@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!flowshield/
+!flowshield/**
+!config/
+!config/paper-v0.2.yaml
+**/__pycache__/
+**/*.pyc
+flowshield/static/

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+data/
+out/
+cache/
+.env
+/frontend/node_modules/
+/frontend/.next/
+/frontend/*.tsbuildinfo
+/frontend/next-env.d.ts
+/frontend/.env*
+/flowshield/static/react/

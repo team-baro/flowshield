@@ -1,0 +1,31 @@
+schema_version: "0.2"
+chain_id: 177
+rpc: https://mainnet.hsk.xyz
+gate_api: https://api.gateio.ws/api/v4
+pair: HSK_USDT
+cex_asset_ethereum: "0xe7c6bf469e97eeb0bfb74c8dbff5bd47d4c1c98a"
+factory: "0x972ca9d1662f5e029cd18327d29026532e84c742"
+quoter: "0x603f70466fddbe3f238220b9a74fff419a2bbfdd"
+pool: "0x4ff515761864e7838b0adb8b5b2b8b7a068905dc"
+router: "0x2c16f75b95cf1390c328ab70e2cee7f4b80bd8f3"
+base_token: "0xb210d2120d57b758ee163cffb43e73728c471cf1"
+quote_token: "0xf1b50ed67a9e2cc94ad3c477779e2d4cbfff9029"
+base_decimals: 18
+quote_decimals: 6
+pool_fee: 3000
+session_seconds: 3600
+poll_seconds: 5
+trade_cooldown_seconds: 0
+notional: "50"
+capital: "1000"
+max_pairs: 20
+max_loss: "2"
+enabled: true
+policies:
+  original_30bps: 30
+  relaxed_5bps: 5
+  relaxed_0bps: 0
+  frequency_minus10bps: -10
+costs:
+  base: {cex_fee: "0.002", cex_slippage: "0.0005", dex_slippage: "0.0005", gas: "0.01", reserve: "0.05"}
+  stress: {cex_fee: "0.004", cex_slippage: "0.002", dex_slippage: "0.002", gas: "0.10", reserve: "0.10"}
