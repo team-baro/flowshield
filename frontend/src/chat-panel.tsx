@@ -387,8 +387,10 @@ export function ChatPanel({ dashboard, chat, onEvidence, onApplied }: {
           </div>
         </div>
       )}
-      <footer className={cn("relative z-10 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-5",
-        empty ? "flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto pt-8" : "shrink-0 pt-2")}>
+      <footer className={cn("relative z-10 px-4 sm:px-8",
+        // Balance the 3.5rem header above the workspace to center the empty state in the viewport.
+        empty ? "flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto pt-4 pb-[max(4.5rem,calc(1rem+env(safe-area-inset-bottom)))]"
+          : "shrink-0 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:pb-5")}>
         {empty && (
           <header className="fs-enter mx-auto mb-6 w-full max-w-xl text-center sm:mb-8">
             <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">Ask FlowShield</h1>

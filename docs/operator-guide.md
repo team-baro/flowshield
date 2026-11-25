@@ -27,7 +27,7 @@ npm --prefix frontend run dev
 
 Start both processes from the same checkout. When passing a custom `--db` to the Python CLI, use the same path to seed or collect data and serve it. Next.js forwards `/api/*` to `http://127.0.0.1:8000` by default. Set `FLOWSHIELD_API_ORIGIN` before starting Next.js if the API uses a different origin.
 
-To run a production build on your machine, run `npm --prefix frontend run build` followed by `FLOWSHIELD_LOCAL_MODE=1 npm --prefix frontend run start`. Use this flag only on loopback. Hosted preview credentials and required server environment variables are listed in the [README](../README.md#run-locally).
+To run a production build on your machine, run `npm --prefix frontend run build` followed by `FLOWSHIELD_LOCAL_MODE=1 npm --prefix frontend run start`. Use this flag only on loopback. The [README](../README.md#run-locally) lists the required environment variables for a hosted demo.
 
 ## Deploy the backend on Railway
 

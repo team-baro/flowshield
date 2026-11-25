@@ -12,7 +12,7 @@ The [Dashboard and evidence](/docs/dashboard-evidence) guide explains the four s
 
 ## Deploy and verify
 
-[Deployment and security](/docs/deployment-security) covers the Next.js frontend, FastAPI backend, persistent ledger, and authenticated preview configuration.
+[Deployment and security](/docs/deployment-security) covers the Next.js frontend, FastAPI backend, persistent ledger, and hosted demo configuration.
 
 The [DEX execution boundary](/docs/execution-boundary) guide explains which actions are simulated, which checks are read-only, and what can be verified on loopback Anvil.
 

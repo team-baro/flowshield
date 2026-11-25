@@ -1,10 +1,7 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-
 import type { NextRequest } from "next/server";
 
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
 const API_TOKEN = /^[A-Za-z0-9_-]{32,256}$/;
-const BASIC_CHALLENGE = 'Basic realm="FlowShield", charset="UTF-8"';
 
 export interface AllowedAccess {
   allowed: true;
@@ -16,7 +13,7 @@ export interface AllowedAccess {
 
 interface DeniedAccess {
   allowed: false;
-  status: 401 | 403 | 503;
+  status: 403 | 503;
   detail: string;
 }
 
@@ -35,17 +32,6 @@ function parseOrigin(raw: string | undefined, allowLocalHttp: boolean): URL | nu
   }
 }
 
-function validCredentials(header: string | null, username: string, password: string): boolean {
-  if (!header || header.length > 8192) return false;
-  const encoded = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(header)?.[1];
-  if (!encoded) return false;
-  const supplied = Buffer.from(encoded, "base64");
-  if (supplied.toString("base64") !== encoded) return false;
-
-  const digest = (value: Buffer | string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(supplied), digest(username + ":" + password));
-}
-
 function invalidConfiguration(): DeniedAccess {
   return { allowed: false, status: 503, detail: "FlowShield access is not configured." };
 }
@@ -55,8 +41,7 @@ export function authorize(request: NextRequest): Access {
   const host = request.headers.get("host")?.toLowerCase() ?? "";
   const localHost = LOOPBACK_HOST.test(host) && LOOPBACK_HOST.test(request.nextUrl.host);
   const localMode = process.env.NODE_ENV === "development" || process.env.FLOWSHIELD_LOCAL_MODE === "1";
-  const publicConfig = process.env.FLOWSHIELD_WEB_ORIGIN !== undefined
-    || process.env.FLOWSHIELD_WEB_PASSWORD !== undefined || process.env.FLOWSHIELD_WEB_USER !== undefined;
+  const publicConfig = process.env.FLOWSHIELD_WEB_ORIGIN !== undefined;
   const hosted = process.env.VERCEL === "1" || Boolean(process.env.VERCEL_ENV);
   const publicGateway = hosted || publicConfig || !localHost || !localMode;
   const token = process.env.FLOWSHIELD_API_TOKEN;
@@ -76,18 +61,12 @@ export function authorize(request: NextRequest): Access {
   }
 
   const webOrigin = parseOrigin(process.env.FLOWSHIELD_WEB_ORIGIN, false);
-  const username = process.env.FLOWSHIELD_WEB_USER ?? "flowshield";
-  const password = process.env.FLOWSHIELD_WEB_PASSWORD;
-  if (!webOrigin || LOOPBACK_HOST.test(webOrigin.host) || !/^[\w.-]{1,64}$/.test(username)
-    || !password || password.length < 16 || Buffer.byteLength(password, "utf8") > 1024) {
+  if (!webOrigin || LOOPBACK_HOST.test(webOrigin.host)) {
     return invalidConfiguration();
   }
 
   if (host !== webOrigin.host || request.nextUrl.protocol !== "https:") {
     return { allowed: false, status: 403, detail: "Open the configured HTTPS origin." };
-  }
-  if (!validCredentials(request.headers.get("authorization"), username, password)) {
-    return { allowed: false, status: 401, detail: "Sign in to FlowShield." };
   }
   return { allowed: true, webOrigin: webOrigin.origin, apiOrigin: apiOrigin.origin, apiToken: token, publicHttps: true };
 }
@@ -105,7 +84,6 @@ export function protect(response: Response, publicHttps = false): void {
 
 export function deny(access: DeniedAccess): Response {
   const response = Response.json({ detail: access.detail }, { status: access.status });
-  protect(response, access.status === 401);
-  if (access.status === 401) response.headers.set("WWW-Authenticate", BASIC_CHALLENGE);
+  protect(response);
   return response;
 }

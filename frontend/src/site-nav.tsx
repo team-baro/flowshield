@@ -25,7 +25,7 @@ export function SiteNav({ current, currentHref, session, sidebar, leading, trail
 
   return (
     <header className="sticky top-0 z-30 h-14 shrink-0 border-b bg-background/95 backdrop-blur">
-      <div className="mx-auto grid h-full max-w-[100rem] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2 sm:gap-3 sm:px-4 lg:px-5">
+      <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2 sm:gap-3 sm:px-4 lg:px-5">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           {leading}
           <Link href={workspace} aria-label="FlowShield workspace"

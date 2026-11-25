@@ -18,12 +18,11 @@ Use `FLOWSHIELD_LOCAL_MODE=1` for a loopback production preview. If you changed 
 
 ## Configure hosted access
 
-A hosted preview uses HTTPS and single-operator authentication. Keep these settings in server environment variables.
+A hosted demo uses HTTPS. Visitors share the demo sessions, including their chat history and paper settings. Use Vercel Deployment Protection if you need to restrict who can open the demo. Keep these settings in server environment variables.
 
 | Variable | Where and why |
 | --- | --- |
 | `FLOWSHIELD_WEB_ORIGIN` | Next.js. Set the exact public HTTPS origin. |
-| `FLOWSHIELD_WEB_PASSWORD` | Next.js. Use a dedicated password at least 16 characters long. The default username is `flowshield`. |
 | `FLOWSHIELD_API_ORIGIN` | Next.js. Set the HTTPS API origin or a loopback HTTP sidecar. |
 | `FLOWSHIELD_API_TOKEN` | Both services. Use the same bearer token with 32 to 256 URL-safe characters. |
 | `FLOWSHIELD_ALLOWED_API_HOSTS` | FastAPI. List the exact allowed hostnames or IP addresses without ports. |
@@ -34,4 +33,4 @@ The gateway checks the origin of chat and settings writes and forwards only its 
 
 Use a persistent volume for the SQLite ledger. Give the collector, demo seed, and API the same `--db` path when overriding the default. Run the Python API and collector as services backed by that same storage. Keep server configuration and API keys separate from exported paper records.
 
-For a smoke check, open [Docs](/docs), the [workspace](/), and the [dashboard](/dashboard), then inspect a known session. Authentication, the selected session, and its evidence should remain consistent across those routes.
+For a smoke check, open [Docs](/docs), the [workspace](/), and the [dashboard](/dashboard), then inspect a known session. Verify that the selected session and its evidence are consistent across those routes.
