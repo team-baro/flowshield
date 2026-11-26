@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 from argparse import Namespace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,6 +9,8 @@ import uvicorn
 
 from .cli import DEFAULT_CONFIG, replay
 from .ledger import Ledger
+from .v3_engine import V3Engine
+from .v3_runner import seed_runs
 from .web import create_app
 
 DATA_DIR = Path("/data")
@@ -32,7 +36,39 @@ def main():
             replay(Namespace(config=DEFAULT_CONFIG, file=None, session="demo"), Ledger(seed_path))
             seed_path.replace(db_path)
     ledger = Ledger(db_path)
-    uvicorn.run(create_app(ledger, hosted=True), host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+    seed_runs(V3Engine(db_path))
+    app = create_app(ledger, hosted=True)
+    worker = None
+    seconds = int(os.environ.get("FLOWSHIELD_PAPER_SECONDS", "0"))
+    if seconds:
+        # A stable operator-selected ID makes rolling restarts resume the same deadline.
+        session = os.environ.get("FLOWSHIELD_PAPER_SESSION", "live-paper")
+        worker = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "flowshield.v3_runner",
+                "--db",
+                str(db_path),
+                "paper",
+                "--session",
+                session,
+                "--seconds",
+                str(seconds),
+                "--interval",
+                os.environ.get("FLOWSHIELD_PAPER_INTERVAL", "5"),
+            ]
+        )
+    try:
+        uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+    finally:
+        if worker and worker.poll() is None:
+            worker.terminate()
+            try:
+                worker.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                worker.kill()
+                worker.wait()
 
 
 if __name__ == "__main__":

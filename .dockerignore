@@ -6,6 +6,8 @@
 !flowshield/**
 !config/
 !config/paper-v0.2.yaml
+!config/v3-demo.jsonl
+!config/v3-demo.jsonl.manifest.json
 **/__pycache__/
 **/*.pyc
 flowshield/static/
