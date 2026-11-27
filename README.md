@@ -1,35 +1,37 @@
 # FlowShield
 
-FlowShield monitors WHSK/USDT on HSKSwap and HSK/USDT on Gate at the same trade size. The conversational workspace shows paper positions, P&L and ledger evidence. The dashboard compares four entry thresholds (+30, +5, 0 and -10 bps) under base and stress costs. [Development plan](docs/development-plan.md)
+FlowShield is a conversational trading agent for the HashKey Chain Seoul hackathon. It prices ETH/USDT and BTC/USDT on HSKSwap against executable depth on HashKey Global, checks the edge after costs, and journals both legs of each paper trade. The workspace, dashboard and strategy comparison read the same ledger. [Public workspace](https://flowshield-three.vercel.app) and [judging walkthrough](docs/v0.3-demo.md)
 
 ## Run locally
 
-Use Python 3.12, uv and Node.js 20.9+. The web app uses the Next.js App Router, TypeScript and shadcn/ui. The Python API, collector and contracts live in the same repository and have their own build tools.
+From the repository root, install Python 3.12, uv and Node.js 20.9 or later. Seed the checksummed market recording and the synthetic hedge lab, then start FastAPI.
 
 ```sh
 uv sync --locked
 npm --prefix frontend ci
-uv run flowshield replay --session demo
+uv run python -m flowshield.v3_runner seed
 uv run flowshield serve
 ```
 
-Start the web app in a second terminal.
+Start Next.js in a second terminal.
 
 ```sh
 npm --prefix frontend run dev
 ```
 
-Open the [workspace](http://127.0.0.1:3000/sessions/demo), [dashboard](http://127.0.0.1:3000/dashboard?session=demo) or [Docs](http://127.0.0.1:3000/docs). Ask "Show my positions and P&L" and follow with "What about stress costs?". Enter "Set trade cooldown to 20 seconds", then select "Confirm change" to save a new settings version. Reopen the thread from conversation history to inspect the saved reply and settings status.
+Open the [workspace](http://127.0.0.1:3000/runs/market-replay) or [dashboard](http://127.0.0.1:3000/dashboard?run=market-replay). Send `Show ETH positions and P&L`. In the sidebar choose `hedge-lab` to explore simulated fills, loss-triggered exits and recovery. The [Docs](http://127.0.0.1:3000/docs) are served from [Markdown source](frontend/content/docs). For a fresh 60-second run, keep both servers open and use a third terminal:
 
-Use the dashboard sidebar to switch from the market overview to strategy accounts or the decision ledger. The Docs sidebar links to the quickstart, session modes, chat controls, dashboard evidence, DEX execution, deployment, and hackathon requirements. Each guide is maintained as a Markdown file in [frontend/content/docs](frontend/content/docs).
+```sh
+uv run python -m flowshield.v3_runner paper --session live-demo --seconds 60 --interval 5
+```
 
-For a local production preview, run `npm --prefix frontend run build` and `FLOWSHIELD_LOCAL_MODE=1 npm --prefix frontend run start` with FastAPI running separately. If API port 8000 is occupied, use `uv run flowshield serve --port 8780` and start Next.js with `FLOWSHIELD_API_ORIGIN=http://127.0.0.1:8780`.
+Open [live-demo](http://127.0.0.1:3000/runs/live-demo) during collection. A repeated session ID resumes its original deadline or returns the completed run. Choose a new ID to collect another window. The original WHSK/Gate workflow is available at `/sessions/demo` after running `uv run flowshield replay --session demo`.
 
-Both local servers bind to loopback by default. The Next.js gateway limits which API paths it forwards and checks the origin of settings and conversation writes. A hosted demo requires `FLOWSHIELD_WEB_ORIGIN` (its exact HTTPS origin), `FLOWSHIELD_API_ORIGIN` (the HTTPS backend origin or a loopback HTTP sidecar), and `FLOWSHIELD_API_TOKEN` (32–256 URL-safe characters). Use the same token on FastAPI and configure its allowed hosts with `FLOWSHIELD_ALLOWED_API_HOSTS`. Keep the ledger on persistent storage. [Operator guide](docs/operator-guide.md)
+For a local production build use `npm --prefix frontend run build` and `FLOWSHIELD_LOCAL_MODE=1 npm --prefix frontend run start`. To select another API port, set `FLOWSHIELD_API_ORIGIN=http://127.0.0.1:8780` on Next.js and use `uv run flowshield serve --port 8780`.
 
-Common assistant questions use built-in command parsing and ledger data. SQLite stores conversation turns under their market session. To classify other questions with a model, set `FLOWSHIELD_LLM_URL` to a Chat Completions endpoint, `FLOWSHIELD_LLM_MODEL` to the model name, and `FLOWSHIELD_LLM_API_KEY` if needed. FlowShield performs calculations and validates settings proposals.
+Next.js on Vercel forwards allowlisted API requests to FastAPI on Railway. Server-side credentials stay on the servers. A single Railway volume holds the SQLite WAL ledger, settings, conversations, model training state and market recordings. Public replays run from sealed inputs and the local selector. Only operator-started paper sessions can use a configured external candidate selector. [Deployment and environment settings](docs/operator-guide.md)
 
-## Paper trading with public market data
+## Legacy WHSK/Gate sessions
 
 ```sh
 uv run flowshield paper --session hsk-demo
