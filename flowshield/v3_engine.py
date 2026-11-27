@@ -50,7 +50,7 @@ def valid_settings(original, changes):
     try:
         loss = D(str(s["max_loss"]))
         if not loss.is_finite() or not 0 < loss <= 2:
-            raise ValueError
+            raise ValueError("Choose a loss budget above zero and at most 2 USDT")
     except ArithmeticError as exc:
         raise ValueError("Choose a loss budget above zero and at most 2 USDT") from exc
     assets = s["assets"]
@@ -264,17 +264,20 @@ class V3Engine:
     def configure(self, session, changes, expected_version):
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
-            row = self.row(db, session)
-            if row["version"] != expected_version:
-                raise ValueError("Settings version has changed")
-            s = valid_settings(row["settings"], changes)
-            version = expected_version + 1
-            db.execute(
-                "UPDATE v3_sessions SET settings=?,version=? WHERE id=?",
-                (dump(s), version, session),
-            )
-            db.execute("INSERT INTO v3_configs VALUES(?,?,?)", (session, version, dump(s)))
-            return s
+            return self.configure_in(db, session, changes, expected_version)
+
+    def configure_in(self, db, session, changes, expected_version):
+        row = self.row(db, session)
+        if row["version"] != expected_version:
+            raise ValueError("Settings version has changed")
+        s = valid_settings(row["settings"], changes)
+        version = expected_version + 1
+        db.execute(
+            "UPDATE v3_sessions SET settings=?,version=? WHERE id=?",
+            (dump(s), version, session),
+        )
+        db.execute("INSERT INTO v3_configs VALUES(?,?,?)", (session, version, dump(s)))
+        return s
 
     def snapshot(self, session):
         with self.connection() as db:
@@ -362,7 +365,7 @@ class V3Engine:
             else:
                 if self.selector:
                     result = self.selector(candidates)
-                elif os.getenv("FLOWSHIELD_LLM_URL") or os.getenv("FLOWSHIELD_LLM_MODEL"):
+                elif row["mode"] == "PAPER" and (os.getenv("FLOWSHIELD_LLM_URL") or os.getenv("FLOWSHIELD_LLM_MODEL")):
                     result = select_candidate(candidates)
                 else:
                     result = local_selection(candidates, training)

@@ -17,6 +17,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from .chat import MESSAGE_LIMITS, answer
 from .conversations import ConversationConflict, Conversations
 from .ledger import Conflict, Ledger
+from .v3_web import router_for
 
 FRONTEND_DIR = Path(__file__).parent / "static" / "react"
 DEFAULT_API_HOSTS = ("localhost", "127.0.0.1", "[::1]", "testserver")
@@ -126,7 +127,8 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
     allowed_hosts, api_token = _api_access_settings()
     if hosted and (api_token is None or len(api_token) < 32):
         raise ValueError("Hosted API requires FLOWSHIELD_API_TOKEN with at least 32 characters.")
-    app = FastAPI(title="FlowShield", version="0.2", openapi_url=None if hosted else "/openapi.json")
+    app = FastAPI(title="FlowShield", version="0.3", openapi_url=None if hosted else "/openapi.json")
+    app.include_router(router_for(ledger.path))
     if api_token is not None:
         app.add_middleware(ApiTokenMiddleware, token=api_token)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts, www_redirect=False)
