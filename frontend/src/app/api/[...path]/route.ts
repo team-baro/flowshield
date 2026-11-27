@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { authorize, deny, protect } from "@/server/security";
@@ -10,6 +11,7 @@ const SESSION = "[A-Za-z0-9][A-Za-z0-9_-]{0,79}";
 const ROW = "[1-9][0-9]{0,15}";
 const CONVERSATION = "[a-f0-9]{32}";
 const scope = "sessions/" + SESSION;
+const run = "v3/sessions/" + SESSION;
 
 type Method = "GET" | "POST";
 type Query = "events" | "before";
@@ -22,6 +24,10 @@ interface Rule {
 
 const routes: Record<Method, Rule[]> = {
   GET: [
+    { path: /^v3\/sessions$/ },
+    { path: new RegExp("^" + run + "/plans/[a-f0-9]{32}$") },
+    { path: new RegExp("^" + run + "/results$") },
+    { path: new RegExp("^" + run + "(?:/chat)?$") },
     { path: /^sessions$/ },
     { path: new RegExp("^" + scope + "$") },
     { path: new RegExp("^" + scope + "/events$"), query: "events" },
@@ -31,6 +37,7 @@ const routes: Record<Method, Rule[]> = {
     { path: new RegExp("^" + scope + "/conversations/" + CONVERSATION + "$"), query: "before" },
   ],
   POST: [
+    { path: new RegExp("^" + run + "/(?:chat|confirm|replay)$") },
     { path: new RegExp("^" + scope + "/(?:chat|config/confirm|conversations)$") },
     { path: new RegExp("^" + scope + "/conversations/" + CONVERSATION + "/messages$") },
   ],
@@ -117,6 +124,18 @@ async function relay(method: Method, request: NextRequest, context: RouteContext
   if (query === null) return reject(400, "Invalid query parameters.");
 
   const headers = new Headers({ Accept: "application/json" });
+  let visitorCookie: string | undefined;
+  if (path[0] === "v3" && (path[3] === "chat" || path[3] === "confirm")) {
+    const secure = request.nextUrl.protocol === "https:";
+    const name = secure ? "__Host-flowshield-visitor" : "flowshield-visitor";
+    const previous = request.cookies.get(name)?.value;
+    let visitor = previous;
+    if (!visitor || !/^[a-f0-9]{32}$/.test(visitor)) {
+      visitor = randomBytes(16).toString("hex");
+      visitorCookie = name + "=" + visitor + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000" + (secure ? "; Secure" : "");
+    }
+    headers.set("X-FlowShield-Visitor", visitor);
+  }
   if (access.apiToken) headers.set("Authorization", "Bearer " + access.apiToken);
 
   let body: string | undefined;
@@ -156,6 +175,7 @@ async function relay(method: Method, request: NextRequest, context: RouteContext
     headers: { "Content-Type": "application/json; charset=utf-8" },
   });
   protect(response, publicHttps);
+  if (visitorCookie) response.headers.set("Set-Cookie", visitorCookie);
   if (route.download) {
     const attachment = 'attachment; filename="flowshield-' + path[1] + '.json"';
     if (upstream.headers.get("content-disposition") === attachment) {
