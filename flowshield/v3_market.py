@@ -121,6 +121,7 @@ class Books:
         self.assets = assets
         self.lock = threading.Lock()
         self.latest = {}
+        self.rejected = {}
         self.pending = {a: deque(maxlen=1024) for a in assets}
         self.gap = {a: False for a in assets}
         self.problem = "WAITING_FOR_BOOK"
@@ -142,14 +143,35 @@ class Books:
                     or int(current_version) <= int(old_version)
                 ):
                     raise MarketError("BOOK_VERSION_REGRESSION")
+            self.rejected.pop(asset, None)
             self.latest[asset] = book
             q = self.pending[asset]
             if len(q) == q.maxlen:
                 self.gap[asset] = True
             q.append(book)
 
+    def receive(self, asset, data, received):
+        try:
+            book = snapshot(data, received)
+        except MarketError as exc:
+            if exc.code != "BOOK_TIME_INVALID":
+                raise
+            # A stale initial snapshot is common in quiet markets. Stay subscribed
+            # so fresh pushes can arrive, including on independently healthy symbols.
+            with self.lock:
+                self.rejected[asset] = dict(book_ms=int(data["t"]), received_ms=received, sequence=data["v"])
+            return
+        self.accept(asset, book)
+
+    def evidence(self, asset):
+        with self.lock:
+            book = self.rejected.get(asset) or self.latest.get(asset) or {}
+            return {k: book[k] for k in ("book_ms", "received_ms", "sequence") if k in book}
+
     def view(self, asset):
         with self.lock:
+            if asset in self.rejected:
+                raise MarketError("BOOK_TIME_INVALID")
             if asset not in self.latest:
                 raise MarketError(self.problem)
             return self.latest[asset]
@@ -196,7 +218,7 @@ class Books:
                         for data in packet["data"]:
                             if data["s"] != symbol:
                                 raise MarketError("BOOK_SYMBOL_MISMATCH")
-                            self.accept(asset, snapshot(data, received))
+                            self.receive(asset, data, received)
             except (
                 OSError,
                 WebSocketException,
@@ -209,6 +231,7 @@ class Books:
                 with self.lock:
                     self.problem = exc.code if isinstance(exc, MarketError) else "WS_UNAVAILABLE"
                     self.latest.clear()
+                    self.rejected.clear()
                     for asset in self.assets:
                         self.gap[asset] = True
                 self.stop.wait(1)
@@ -265,9 +288,14 @@ class SpotRules:
         quantities = [
             (Decimal(n) / mid / self.step).to_integral_value(rounding=ROUND_DOWN) * self.step for n in LADDER
         ]
+        return self.validate(asset, quantities)
+
+    def validate(self, asset, quantities):
+        if len(quantities) != len(LADDER):
+            raise MarketError("QUANTITY_INVALID")
         for q in quantities:
             atomic = q.scaleb(ASSETS[asset][2])
-            if not self.minimum <= q <= self.maximum or atomic != atomic.to_integral_value():
+            if not self.minimum <= q <= self.maximum or atomic != atomic.to_integral_value() or q % self.step:
                 raise MarketError("QUANTITY_INVALID")
         return quantities
 
@@ -275,6 +303,7 @@ class SpotRules:
 def observe(asset, books, rpc, rules, fixed, deadline, raw):
     base, pool, decimals = ASSETS[asset]
     book = books.view(asset)
+    raw["book"] = book
     if not 0 <= now_ms() - book["book_ms"] <= BOOK_MAX_MS:
         raise MarketError("BOOK_STALE")
     if asset not in fixed:
@@ -410,7 +439,7 @@ def _checkpoint(path, manifest):
         temp_path.unlink(missing_ok=True)
 
 
-def capture(path, assets=("ETH", "BTC"), seconds=60, interval=5, on_frame=None):
+def capture(path, assets=("ETH", "BTC"), seconds=60, interval=5, on_frame=None, initial_quantities=None):
     """Create one immutable recording. The callback runs after its row is durable."""
     path = Path(path)
     assets = tuple(assets)
@@ -424,7 +453,7 @@ def capture(path, assets=("ETH", "BTC"), seconds=60, interval=5, on_frame=None):
     path.parent.mkdir(exist_ok=True, parents=True)
     digest = hashlib.sha256()
     count = 0
-    fixed = {}
+    fixed = {asset: [Decimal(v) for v in sizes] for asset, sizes in (initial_quantities or {}).items()}
     with (
         httpx.Client(timeout=5, headers={"User-Agent": "FlowShield/0.3"}) as client,
         active_books(assets) as books,
@@ -433,6 +462,8 @@ def capture(path, assets=("ETH", "BTC"), seconds=60, interval=5, on_frame=None):
         metadata = client.get(REST_URL).raise_for_status().json()
         rules = {a: SpotRules.from_info(a, metadata) for a in assets}
         for asset in assets:
+            if asset in fixed:
+                rules[asset].validate(asset, fixed[asset])
             validate_identity(rpc, asset, time.monotonic() + 30)
         start = now_ms()
         until = time.monotonic() + seconds
@@ -469,7 +500,14 @@ def capture(path, assets=("ETH", "BTC"), seconds=60, interval=5, on_frame=None):
                     except MarketError as exc:
                         if exc.code == "SESSION_DEADLINE":
                             break
-                        row.update(error=exc.code, recorded_ms=now_ms())
+                        row.update(books.evidence(asset), error=exc.code, recorded_ms=now_ms())
+                        if "block" in raw:
+                            block = raw["block"]
+                            row.update(
+                                block=int(block["number"], 16),
+                                block_hash=block["hash"],
+                                block_ms=int(block["timestamp"], 16) * 1000,
+                            )
                     except (
                         ValueError,
                         KeyError,

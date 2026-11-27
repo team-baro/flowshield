@@ -110,3 +110,16 @@ def test_checksummed_replay_and_interrupted_tail(tmp_path):
     path.write_bytes(line.replace(b"BOOK_STALE", b"BOOK_FRESH"))
     with pytest.raises(ValueError, match="checksum"):
         list(m.read_recording(path))
+
+
+def test_quiet_market_stays_subscribed_and_does_not_drop_other_book():
+    books = m.Books(("ETH", "BTC"))
+    books.receive("ETH", raw_book(), 16_000)
+    books.receive("BTC", raw_book(t=15_990), 16_000)
+    with pytest.raises(MarketError, match="BOOK_TIME_INVALID"):
+        books.view("ETH")
+    assert books.evidence("ETH")["book_ms"] == 10_000
+    assert books.view("BTC")["book_ms"] == 15_990
+    books.receive("ETH", raw_book(t=17_000, v="220_18"), 17_050)
+    assert books.view("ETH")["book_ms"] == 17_000
+    assert not books.drain("BTC")[1]

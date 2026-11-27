@@ -8,7 +8,9 @@ import logging
 import math
 import os
 import re
+import shutil
 import sqlite3
+import tempfile
 import time
 from contextlib import contextmanager
 from decimal import Decimal
@@ -163,11 +165,68 @@ def ensure_session(engine, session, mode, source, settings=None):
     return "RUNNING"
 
 
+def stored_paths(engine, parts):
+    home = engine.path.resolve().parent
+    result = []
+    for item in parts:
+        path = Path(item).resolve()
+        if path == DEMO_PATH.resolve():
+            result.append("bundle:v3-demo")
+        elif path.is_relative_to(home):
+            result.append("volume:" + str(path.relative_to(home)))
+        else:
+            raise ValueError("Store the recording on the ledger volume before replay.")
+    return result
+
+
+def restore_paths(engine, inputs):
+    home = engine.path.resolve().parent
+    result = []
+    for item in json.loads(inputs):
+        if item == "bundle:v3-demo":
+            path = DEMO_PATH.resolve()
+        elif item.startswith("volume:"):
+            path = (home / item.removeprefix("volume:")).resolve()
+            if not path.is_relative_to(home):
+                raise ValueError("Invalid recording location.")
+        else:
+            # Earlier ledgers stored host paths. Relocate known recording and bundle layouts.
+            old = Path(item)
+            if old.name == DEMO_PATH.name and old.parent.name == "config":
+                path = DEMO_PATH.resolve()
+            elif "recordings" in old.parts:
+                index = old.parts.index("recordings")
+                path = (home / Path(*old.parts[index:])).resolve()
+                if not path.is_relative_to(home):
+                    raise ValueError("Invalid recording location.")
+            else:
+                path = old
+        result.append(str(path))
+    return result
+
+
+def import_file(engine, path):
+    # An imported replay should survive moving the ledger to another volume.
+    archive = engine.path.resolve().parent / "imported-recordings"
+    archive.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=archive) as tmp:
+        copy = Path(tmp) / "capture.jsonl"
+        manifest = Path(str(copy) + ".manifest.json")
+        shutil.copyfile(str(path) + ".manifest.json", manifest)
+        shutil.copyfile(path, copy)
+        for _ in read_recording(copy):
+            pass
+        final = archive / (file_digest([copy]) + ".jsonl")
+        os.replace(copy, final)
+        os.replace(manifest, str(final) + ".manifest.json")
+    return str(final)
+
+
 def register(engine, session, kind, parts, digest, replay=False):
     with engine.connection() as db:
         db.execute(
             "INSERT OR IGNORE INTO v3_run_inputs VALUES(?,?,?,?,?)",
-            (session, kind, canonical(parts), digest, int(replay)),
+            (session, kind, canonical(stored_paths(engine, parts)), digest, int(replay)),
         )
         row = db.execute("SELECT digest,kind FROM v3_run_inputs WHERE session=?", (session,)).fetchone()
         if row["digest"] != digest or row["kind"] != kind:
@@ -200,7 +259,7 @@ def replay_run(engine, session):
             row = engine.row(db, session)
             if row["status"] != "COMPLETE":
                 raise ValueError("The source session is still running.")
-            parts = json.loads(stored["inputs"])
+            parts = restore_paths(engine, stored["inputs"])
             kind, digest = stored["kind"], stored["digest"]
             actual = signature(list(synthetic_frames())) if kind == FIXTURE else file_digest(parts)
             if actual != digest:
@@ -240,9 +299,12 @@ def paper_run(engine, session, seconds, interval):
         parts = sorted(str(p)[: -len(".manifest.json")] for p in directory.glob("*.jsonl.manifest.json"))
         # Recovery only ingests checksummed data and the engine ignores previously committed timestamps.
         observed = set()
+        quantities = {}
         for row in stream("depth-v3", parts):
             engine.ingest(session, row)
             observed.add(row["asset"])
+            if sizes := row["raw"].get("base_quantities"):
+                quantities[row["asset"]] = sizes
         with engine.connection() as db:
             db.execute(
                 "INSERT OR IGNORE INTO v3_workers(session,deadline) VALUES(?,?)",
@@ -263,6 +325,8 @@ def paper_run(engine, session, seconds, interval):
                     frame = frame | {"book_gap": True}
                     previous.remove(frame["asset"])
                 observed.add(frame["asset"])
+                if sizes := frame["raw"].get("base_quantities"):
+                    quantities[frame["asset"]] = sizes
                 engine.ingest(session, frame)
 
             try:
@@ -271,6 +335,7 @@ def paper_run(engine, session, seconds, interval):
                     seconds=max(1, math.ceil(deadline - time.time())),
                     interval=interval,
                     on_frame=ingest,
+                    initial_quantities=quantities,
                 )
                 break
             except sqlite3.Error:
@@ -314,8 +379,8 @@ def main():
     if args.command == "paper":
         result = paper_run(engine, args.session, args.seconds, args.interval)
     elif args.file:
-        parts = [str(args.file.resolve())]
         with lock(engine, "replay"):
+            parts = [import_file(engine, args.file)]
             generate(engine, args.session, "depth-v3", parts, file_digest(parts))
         result = engine.snapshot(args.session)
     else:
