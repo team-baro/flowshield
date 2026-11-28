@@ -1,3 +1,7 @@
+## HSK dashboard
+
+This guide describes the HSK / USDT workspace. For market-replay, hedge-lab and other ETH or BTC sessions, use the [ETH and BTC trading guide](/docs/dex-first-trading).
+
 ## Read the market overview
 
 Open the [dashboard](/dashboard) or name a session in the URL, for example [`/dashboard?session=demo`](/dashboard?session=demo). The summary shows valid and rejected observations, quote size, and last read time in KST. The chart shows the cost-adjusted edge from recorded observations. Select a chart point to open its evidence.

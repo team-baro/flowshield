@@ -21,6 +21,11 @@ export const guides: readonly GuideInfo[] = [
     group: "Getting started",
   },
   {
+    slug: "dex-first-trading", label: "ETH and BTC runs", title: "ETH and BTC trading runs",
+    description: "Read market evidence, compare DEX-first trading policies and inspect outstanding hedges.",
+    group: "Using FlowShield",
+  },
+  {
     slug: "session-modes", label: "Session modes", title: "Session modes",
     description: "Choose between synthetic data, recorded observations, and public-market paper trading.",
     group: "Getting started",
@@ -42,7 +47,7 @@ export const guides: readonly GuideInfo[] = [
   },
   {
     slug: "deployment-security", label: "Deployment and security", title: "Deployment and security",
-    description: "Run a local production build or configure authenticated access for a hosted preview.",
+    description: "Run a local production build or configure the public demo and its backend gateway.",
     group: "Shipping and verification",
   },
   {
@@ -56,6 +61,6 @@ export function findGuide(slug: string) {
   return guides.find((guide) => guide.slug === slug);
 }
 
-export function docsHref(slug: string, session?: string) {
-  return withSessionQuery(slug === "overview" ? "/docs" : "/docs/" + slug, session);
+export function docsHref(slug: string, session?: string, run?: string) {
+  return withSessionQuery(slug === "overview" ? "/docs" : "/docs/" + slug, session, run);
 }

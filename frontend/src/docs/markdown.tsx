@@ -42,7 +42,7 @@ function safeHref(value: unknown): value is string {
   }
 }
 
-export function renderMarkdown(source: string, overview = false, session?: string) {
+export function renderMarkdown(source: string, overview = false, session?: string, run?: string) {
   const tree = sanitize(processor.runSync(processor.parse(source)), schema);
   const headings: DocHeading[] = [];
   const ids = new Set<string>();
@@ -52,10 +52,12 @@ export function renderMarkdown(source: string, overview = false, session?: strin
       if (!safeHref(href)) {
         node.tagName = "span";
         node.properties = {};
+      } else if (run && href === "/") {
+        node.properties.href = "/runs/" + encodeURIComponent(run);
       } else if (session && href === "/") {
         node.properties.href = "/sessions/" + encodeURIComponent(session);
       } else if (href === "/dashboard" || /^\/docs(?:[/?#]|$)/.test(href)) {
-        node.properties.href = withSessionQuery(href, session);
+        node.properties.href = withSessionQuery(href, session, run);
       }
     }
     if (node.tagName !== "h2" && node.tagName !== "h3") return;
@@ -95,9 +97,9 @@ export function renderMarkdown(source: string, overview = false, session?: strin
   return { content, headings };
 }
 
-export async function getDocument(slug: string, session?: string) {
+export async function getDocument(slug: string, session?: string, run?: string) {
   const guide = findGuide(slug);
   if (!guide) return null;
   const source = await readFile(join(process.cwd(), "content", "docs", guide.slug + ".md"), "utf8");
-  return { guide, ...renderMarkdown(source, guide.slug === "overview", session) };
+  return { guide, ...renderMarkdown(source, guide.slug === "overview", session, run) };
 }

@@ -1,3 +1,7 @@
+## HSK session modes
+
+This guide describes the HSK / USDT workspace. For market-replay, hedge-lab and other ETH or BTC sessions, use the [ETH and BTC trading guide](/docs/dex-first-trading).
+
 ## Choose your data source
 
 The session badge tells you what produced the quotes. Fills, balances, and P&L in the workspace and dashboard come from the paper engine in every mode.

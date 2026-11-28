@@ -1,3 +1,7 @@
+## HSK chat commands
+
+This guide describes the HSK / USDT workspace. For market-replay, hedge-lab and other ETH or BTC sessions, use the [ETH and BTC trading guide](/docs/dex-first-trading).
+
 ## Read positions and decisions
 
 The assistant uses market observations and paper account records from the selected session. These questions read the ledger.

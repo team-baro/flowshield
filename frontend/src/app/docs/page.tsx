@@ -8,7 +8,8 @@ export const metadata: Metadata = {
 };
 
 export default async function DocsPage({ searchParams }: {
-  searchParams: Promise<{ session?: string | string[] }>;
+  searchParams: Promise<{ session?: string | string[]; run?: string | string[] }>;
 }) {
-  return <DocsArticle slug="overview" session={parseSessionId((await searchParams).session)} />;
+  const { session, run } = await searchParams;
+  return <DocsArticle slug="overview" session={parseSessionId(session)} run={parseSessionId(run)} />;
 }

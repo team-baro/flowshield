@@ -7,7 +7,7 @@ import { parseSessionId } from "@/types";
 
 type GuidePageProps = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ session?: string | string[] }>;
+  searchParams: Promise<{ session?: string | string[]; run?: string | string[] }>;
 };
 
 export async function generateMetadata({ params }: GuidePageProps): Promise<Metadata> {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: GuidePageProps): Promise<Meta
 }
 
 export default async function GuidePage({ params, searchParams }: GuidePageProps) {
-  const [{ slug }, { session }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { session, run }] = await Promise.all([params, searchParams]);
   if (slug === "overview") notFound();
-  return <DocsArticle slug={slug} session={parseSessionId(session)} />;
+  return <DocsArticle slug={slug} session={parseSessionId(session)} run={parseSessionId(run)} />;
 }

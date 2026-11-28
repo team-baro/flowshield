@@ -1,14 +1,15 @@
 ## Start the API and demo
 
-Use Python 3.12, uv, and Node.js 20.9 or later. Run the commands from the repository root. In the first terminal, install the Python dependencies, seed the synthetic demo, and start FastAPI on port 8000.
+Use Python 3.12, uv, and Node.js 20.9 or later. Run the commands from the repository root. In the first terminal, install the Python dependencies, seed the ETH and BTC demos and the legacy HSK session, and start FastAPI on port 8000.
 
 ```sh
 uv sync --locked
+uv run --locked python -m flowshield.v3_runner seed
 uv run --locked flowshield replay --session demo
 uv run --locked flowshield serve
 ```
 
-The seed command creates a completed session named `demo`. If that session already exists, start the server and reuse it. For a second demo, choose a distinct session name.
+The ETH and BTC seed creates market-replay and hedge-lab. It is safe to rerun. The legacy replay command creates a completed session named `demo`. If that session already exists, start the server and reuse it. For a second demo, choose a distinct session name.
 
 ## Start the web app
 
@@ -19,7 +20,7 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open `http://127.0.0.1:3000` in a browser and select the [demo workspace](/sessions/demo). Use the matching [market dashboard](/dashboard?session=demo) to see the session's observations and paper accounts.
+Open `http://127.0.0.1:3000` in a browser. Start with the [ETH and BTC walkthrough](/docs/dex-first-trading) for the recorded market and synthetic execution demos. For the HSK examples below, open the [HSK demo](/sessions/demo) and its [market dashboard](/dashboard?session=demo).
 
 ## Trace your first answer
 

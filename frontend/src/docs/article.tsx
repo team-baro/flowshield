@@ -7,10 +7,10 @@ import { SiteNav } from "@/site-nav";
 import { docsHref, guideGroups, guides } from "./guides";
 import { getDocument, type DocHeading } from "./markdown";
 
-function GuideNav({ current, session }: { current: string; session?: string }) {
+function GuideNav({ current, session, run }: { current: string; session?: string; run?: string }) {
   const overview = guides[0];
   const guideLink = (guide: (typeof guides)[number]) => (
-    <Link href={docsHref(guide.slug, session)} aria-current={guide.slug === current ? "page" : undefined}
+    <Link href={docsHref(guide.slug, session, run)} aria-current={guide.slug === current ? "page" : undefined}
       className="block rounded-md px-3 py-2 text-sm leading-5 text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground">
       {guide.label}
     </Link>
@@ -45,8 +45,8 @@ function SectionLinks({ headings }: { headings: DocHeading[] }) {
   );
 }
 
-export async function DocsArticle({ slug, session }: { slug: string; session?: string }) {
-  const document = await getDocument(slug, session);
+export async function DocsArticle({ slug, session, run }: { slug: string; session?: string; run?: string }) {
+  const document = await getDocument(slug, session, run);
   if (!document) notFound();
   const { guide, content, headings } = document;
   const index = guides.indexOf(guide);
@@ -55,10 +55,10 @@ export async function DocsArticle({ slug, session }: { slug: string; session?: s
 
   return (
     <>
-      <SiteNav current="docs" currentHref={docsHref(guide.slug, session)} session={session} sidebar />
+      <SiteNav current="docs" currentHref={docsHref(guide.slug, session, run)} session={session} run={run} sidebar />
       <main className="mx-auto grid max-w-[90rem] items-start gap-5 px-4 pt-6 pb-16 sm:px-7 sm:pt-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[13rem_minmax(0,1fr)_13rem] xl:gap-12">
         <aside className="fs-enter-late hidden lg:sticky lg:top-[4.75rem] lg:block lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:p-1">
-          <GuideNav current={guide.slug} session={session} />
+          <GuideNav current={guide.slug} session={session} run={run} />
         </aside>
 
         <article className="fs-enter min-w-0 max-w-3xl">
@@ -67,14 +67,14 @@ export async function DocsArticle({ slug, session }: { slug: string; session?: s
               Browse guides <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
             </summary>
             <div className="border-t px-2 py-3">
-              <GuideNav current={guide.slug} session={session} />
+              <GuideNav current={guide.slug} session={session} run={run} />
             </div>
           </details>
 
           <header className="space-y-3 border-b pb-6">
             {guide.slug !== "overview" && (
               <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Link href={docsHref("overview", session)} className="rounded-sm hover:text-foreground hover:underline">Docs</Link>
+                <Link href={docsHref("overview", session, run)} className="rounded-sm hover:text-foreground hover:underline">Docs</Link>
                 <span aria-hidden="true">/</span>
                 <span aria-current="page" className="text-foreground">{guide.label}</span>
               </nav>
@@ -104,7 +104,7 @@ export async function DocsArticle({ slug, session }: { slug: string; session?: s
           <nav aria-label="Adjacent guides" className="mt-9 grid gap-3 border-t pt-6 sm:grid-cols-2">
             {previous && (
               <Card className="gap-0 p-0 shadow-none">
-                <Link href={docsHref(previous.slug, session)} className="flex items-center gap-2 rounded-xl p-4 hover:bg-muted/70">
+                <Link href={docsHref(previous.slug, session, run)} className="flex items-center gap-2 rounded-xl p-4 hover:bg-muted/70">
                   <ArrowLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="grid gap-1">
                     <span className="text-xs text-muted-foreground">Previous</span>
@@ -115,7 +115,7 @@ export async function DocsArticle({ slug, session }: { slug: string; session?: s
             )}
             {next && (
               <Card className="gap-0 p-0 shadow-none sm:col-start-2">
-                <Link href={docsHref(next.slug, session)} className="flex items-center justify-between gap-2 rounded-xl p-4 hover:bg-muted/70">
+                <Link href={docsHref(next.slug, session, run)} className="flex items-center justify-between gap-2 rounded-xl p-4 hover:bg-muted/70">
                   <span className="grid gap-1">
                     <span className="text-xs text-muted-foreground">Next</span>
                     <span className="text-sm font-medium">{next.label}</span>
