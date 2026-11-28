@@ -12,16 +12,17 @@ const pages = [
   { id: "docs", label: "Docs" },
 ] as const;
 
-export function SiteNav({ current, currentHref, session, sidebar, leading, trailing }: {
+export function SiteNav({ current, currentHref, session, run, sidebar, leading, trailing }: {
   current: (typeof pages)[number]["id"];
   currentHref?: string;
   session?: string;
+  run?: string;
   sidebar?: boolean;
   leading?: ReactNode;
   trailing?: ReactNode;
 }) {
-  const workspace = session ? "/sessions/" + encodeURIComponent(session) : "/";
-  const hrefs = { chat: workspace, dashboard: withSessionQuery("/dashboard", session), docs: withSessionQuery("/docs", session) };
+  const workspace = run ? "/runs/" + encodeURIComponent(run) : session ? "/sessions/" + encodeURIComponent(session) : "/";
+  const hrefs = { chat: workspace, dashboard: withSessionQuery("/dashboard", session, run), docs: withSessionQuery("/docs", session, run) };
 
   return (
     <header className="sticky top-0 z-30 h-14 shrink-0 border-b bg-background/95 backdrop-blur">

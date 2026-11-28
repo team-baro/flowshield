@@ -193,10 +193,11 @@ export function parseSessionId(value: unknown) {
   return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(value) ? value : undefined;
 }
 
-export function withSessionQuery(path: string, id?: string) {
-  if (!id) return path;
+export function withSessionQuery(path: string, id?: string, run?: string) {
+  if (!id && !run) return path;
   const url = new URL(path, "https://flowshield.invalid");
-  url.searchParams.set("session", id);
+  if (run) url.searchParams.set("run", run);
+  else if (id) url.searchParams.set("session", id);
   return url.pathname + url.search + url.hash;
 }
 

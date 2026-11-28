@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { MarketPicker } from "./runs/run-directory";
 import { Columns3, PanelLeft, SquarePen } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -17,30 +16,15 @@ import { ChatPanel } from "./chat-panel";
 import { EvidenceDialog, type EvidenceTarget } from "./evidence-dialog";
 import { SiteNav } from "./site-nav";
 import { WorkspaceInspector } from "./workspace-inspector";
-import { fetchJson, MODE_LABELS, type Dashboard, type LedgerEvent, type Session } from "./types";
+import { MODE_LABELS, type Dashboard, type LedgerEvent, type Session } from "./types";
 
 type ChatState = ReturnType<typeof useWorkspaceChat>;
-type SessionSummary = Pick<Session, "id" | "mode" | "status">;
 
 function History({ session, chat, onSelect }: {
   session: Session;
   chat: ChatState;
   onSelect: (id: string | null) => void;
 }) {
-  const router = useRouter();
-  const labelId = useId();
-  const { id, mode, status } = session;
-  const [sessions, setSessions] = useState<SessionSummary[]>([session]);
-  useEffect(() => {
-    const request = new AbortController();
-    void fetchJson<{ items: SessionSummary[] }>("/api/sessions", { signal: request.signal })
-      .then(({ items }) => {
-        if (!request.signal.aborted) setSessions(items.some((item) => item.id === id) ? items : [{ id, mode, status }, ...items]);
-      })
-      .catch(() => {});
-    return () => request.abort();
-  }, [id, mode, status]);
-
   return (
     <div className="flex min-h-0 flex-1 flex-col" aria-label="Conversation sidebar">
       <div className="px-3 pt-4 pb-3.5">
@@ -64,16 +48,7 @@ function History({ session, chat, onSelect }: {
         ) : <p className="px-2 text-sm text-muted-foreground">No saved chats yet.</p>}
       </div>
       <div className="grid gap-1.5 border-t p-3">
-        <p className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
-          <span id={labelId}>Market session</span>
-          <span className="sm:hidden">{MODE_LABELS[session.mode]}</span>
-        </p>
-        <Select value={session.id} onValueChange={(id) => router.push("/sessions/" + encodeURIComponent(id))}>
-          <SelectTrigger aria-labelledby={labelId} className="w-full"><SelectValue /></SelectTrigger>
-          <SelectContent position="popper">
-            {sessions.map((item) => <SelectItem key={item.id} value={item.id}>{item.id}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <MarketPicker id={session.id} />
       </div>
     </div>
   );

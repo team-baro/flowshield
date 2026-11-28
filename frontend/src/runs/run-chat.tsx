@@ -1,0 +1,260 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUp, ChartNoAxesCombined, CircleAlert, Gauge, LoaderCircle, Wallet, Waves } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { fetchJson } from "@/types";
+import { useReplyReveal } from "@/use-reply-reveal";
+import { label, runApi, sendJson, type Run, type RunMessage } from "./types";
+
+const prompts = [
+  { title: "Positions and P&L", text: "Show positions and P&L", icon: Wallet },
+  { title: "Explain a decision", text: "Explain the last decision", icon: CircleAlert },
+  { title: "Compare strategies", text: "Compare strategies", icon: ChartNoAxesCombined },
+  { title: "Trading settings", text: "Show current trading settings", icon: Gauge },
+];
+
+function Reply({ text, animate }: { text: string; animate: boolean }) {
+  const { shown, revealing } = useReplyReveal(text, animate);
+  return (
+    <p className="whitespace-pre-wrap text-[15px] leading-7 wrap-anywhere">
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">{revealing ? text.slice(0, shown) : text}</span>
+    </p>
+  );
+}
+
+export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
+  const path = runApi(run.id);
+  const [messages, setMessages] = useState<RunMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [pending, setPending] = useState("");
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [error, setError] = useState("");
+  const [pendingText, setPendingText] = useState("");
+  const [animated, setAnimated] = useState(-1);
+  const lock = useRef(false);
+  const scroll = useRef<HTMLDivElement>(null);
+  const read = useCallback(
+    async (signal?: AbortSignal) => {
+      setStatus("loading");
+      try {
+        const result = await fetchJson<{ messages: RunMessage[] }>(path + "/chat", { signal });
+        if (signal?.aborted) return;
+        setMessages(result.messages);
+        setStatus("ready");
+        setError("");
+      } catch (cause) {
+        if (signal?.aborted) return;
+        setError(cause instanceof Error ? cause.message : "Conversation unavailable.");
+        setStatus("failed");
+      }
+    },
+    [path],
+  );
+
+  useEffect(() => {
+    const request = new AbortController();
+    void read(request.signal);
+    return () => request.abort();
+  }, [read]);
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
+  }, [messages, pending]);
+
+  async function submit(text: string, proposal?: string) {
+    const trimmed = text.trim();
+    if (lock.current || status !== "ready" || (!trimmed && !proposal)) return;
+    lock.current = true;
+    setPending(proposal ? "Applying settings" : "Reading the run ledger");
+    setPendingText(proposal ? "" : trimmed);
+    setError("");
+    try {
+      const reply = await sendJson<RunMessage>(
+        path + (proposal ? "/confirm" : "/chat"),
+        proposal ? { proposal } : { message: trimmed },
+      );
+      const next: RunMessage[] = proposal ? [] : [{ role: "user", text: trimmed }];
+      next.push({ ...reply, role: "assistant" });
+      setAnimated(messages.length + next.length - 1);
+      setMessages((previous) => [
+        ...previous.map((message) =>
+          proposal && message.proposal?.id === proposal ? { ...message, proposal: null } : message,
+        ),
+        ...next,
+      ]);
+      if (!proposal) setDraft("");
+      if (proposal) refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The request could not be completed.");
+    } finally {
+      lock.current = false;
+      setPending("");
+      setPendingText("");
+    }
+  }
+  const empty = status === "ready" && !messages.length && !pending && !error;
+  const disabled = Boolean(pending) || status !== "ready";
+  return (
+    <main id="conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
+      {!empty && (
+        <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto px-4 py-7">
+          <div className="mx-auto grid max-w-2xl gap-7">
+            {messages.map((message, index) =>
+              message.role === "user" ? (
+                <p
+                  key={index}
+                  className="ml-auto max-w-[86%] rounded-xl bg-muted px-4 py-2.5 text-[15px] whitespace-pre-wrap wrap-anywhere"
+                >
+                  {message.text}
+                </p>
+              ) : (
+                <div key={index} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-3">
+                  <span className="grid size-7 place-items-center rounded-md border">
+                    <Waves size={15} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="mb-1.5 text-sm font-semibold">FlowShield</p>
+                    <Reply text={message.text} animate={index === animated} />
+                    {/^Event [1-9][0-9]*\b/.test(message.text) && (
+                      <Button asChild size="sm" variant="outline" className="mt-2">
+                        <Link
+                          href={
+                            "/dashboard?run=" +
+                            encodeURIComponent(run.id) +
+                            "&view=ledger&event=" +
+                            message.text.split(" ")[1]
+                          }
+                        >
+                          Open ledger event
+                        </Link>
+                      </Button>
+                    )}
+                    {message.proposal && (
+                      <Card className="mt-3 gap-3 p-4 shadow-none">
+                        <h3 className="text-sm font-semibold">Review settings change</h3>
+                        <dl className="divide-y">
+                          {Object.entries(message.proposal.changes).map(([key, value]) => (
+                            <div key={key} className="flex justify-between gap-4 py-2 text-sm">
+                              <dt className="text-muted-foreground">{label(key)}</dt>
+                              <dd>{Array.isArray(value) ? value.join(", ") : value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <Button
+                          size="sm"
+                          className="w-fit"
+                          disabled={disabled || run.version !== message.proposal.version}
+                          onClick={() => void submit("", message.proposal!.id)}
+                        >
+                          {run.version === message.proposal.version
+                            ? "Confirm change"
+                            : "Previous settings version"}
+                        </Button>
+                      </Card>
+                    )}
+                  </div>
+                </div>
+              ),
+            )}
+            {pendingText && (
+              <p className="ml-auto max-w-[86%] rounded-xl bg-muted px-4 py-2.5 text-[15px]">{pendingText}</p>
+            )}
+            {(pending || status === "loading") && (
+              <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                <LoaderCircle className="size-4 motion-safe:animate-spin" />
+                {pending || "Opening conversation"}
+              </p>
+            )}
+            {error && (
+              <div role="alert" className="grid justify-items-start gap-2 text-sm">
+                <p>{error}</p>
+                <Button size="sm" variant="outline" onClick={() => void read()}>
+                  Reload conversation
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      <footer
+        className={cn(
+          "px-4 sm:px-8",
+          empty
+            ? "flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto pt-4 pb-[max(4.5rem,calc(1rem+env(safe-area-inset-bottom)))]"
+            : "shrink-0 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:pb-5",
+        )}
+      >
+        {empty && (
+          <header className="fs-enter mx-auto mb-6 max-w-xl text-center sm:mb-8">
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">Ask FlowShield</h1>
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+              Explore ETH and BTC positions, trading decisions and hedge execution.
+            </p>
+          </header>
+        )}
+        <form
+          className="mx-auto flex w-full max-w-2xl shrink-0 items-end gap-1 rounded-2xl border bg-card p-2 shadow-xs focus-within:ring-1 focus-within:ring-ring/30"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit(draft);
+          }}
+        >
+          <Textarea
+            rows={1}
+            maxLength={500}
+            aria-label="Message FlowShield"
+            placeholder="Message FlowShield"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing &&
+                event.nativeEvent.keyCode !== 229
+              ) {
+                event.preventDefault();
+                void submit(draft);
+              }
+            }}
+            className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-lg border-0 px-2.5 py-2 text-base leading-6 shadow-none focus-visible:ring-0 md:text-base"
+          />
+          <Button
+            type="submit"
+            size="icon"
+            aria-label="Send message"
+            disabled={disabled || !draft.trim()}
+            className="fs-interactive mb-0.5 size-9 rounded-full"
+          >
+            <ArrowUp />
+          </Button>
+        </form>
+        {empty && (
+          <div
+            aria-label="Suggested questions"
+            className="fs-enter-late mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5"
+          >
+            {prompts.map(({ title, text, icon: Icon }) => (
+              <Button
+                key={title}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="fs-interactive h-8 rounded-full px-2.5 text-xs shadow-none"
+                onClick={() => void submit(text)}
+              >
+                <Icon className="size-3.5 text-muted-foreground" />
+                {title}
+              </Button>
+            ))}
+          </div>
+        )}
+      </footer>
+    </main>
+  );
+}

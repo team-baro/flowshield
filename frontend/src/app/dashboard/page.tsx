@@ -1,14 +1,20 @@
+import { PreferRun } from "@/runs/run-directory";
 import type { Metadata } from "next";
+import { RunView } from "@/runs/run-view";
 import { DashboardView } from "@/dashboard-view";
 import { parseSessionId } from "@/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: {
-  searchParams: Promise<{ session?: string | string[]; view?: string | string[] }>;
+  searchParams: Promise<{ session?: string | string[]; view?: string | string[]; event?: string | string[]; run?: string | string[] }>;
 }) {
-  const { session, view } = await searchParams;
+  const { session, view, run, event } = await searchParams;
+  const runId = parseSessionId(run);
   const requested = parseSessionId(session);
   const section = view === "strategies" || view === "ledger" ? view : "overview";
+  const initialEvent = typeof event === "string" && /^[1-9][0-9]{0,14}$/.test(event) ? Number(event) : undefined;
+  if (runId) return <RunView key={runId} id={runId} view="dashboard" section={section} initialEvent={initialEvent} />;
+  if (!requested && !view) return <PreferRun dashboard><DashboardView /></PreferRun>;
   return <DashboardView key={requested} requested={requested} section={section} />;
 }

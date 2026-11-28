@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useReplyReveal } from "./use-reply-reveal";
 import type { EvidenceTarget } from "./evidence-dialog";
 import {
   fetchJson, numberLabel, POLICY_LABELS, sessionPath, timeLabel,
@@ -153,56 +154,11 @@ function PendingReply({ phase }: { phase: NonNullable<ChatState["sending"]>["pha
 
 function AssistantMessage({ message, reveal, dashboard, onEvidence, onApplied }: MessageProps & { reveal: boolean }) {
   const { text } = message;
-  const [shown, setShown] = useState(0);
-  const revealing = reveal && shown < text.length;
+  const { shown, revealing } = useReplyReveal(text, reveal);
   const account = message.kind === "positions"
     ? dashboard.accounts.find((item) => item.id === message.account_id)
     : undefined;
 
-  useLayoutEffect(() => {
-    if (!reveal || !text) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches || document.hidden) {
-      setShown(text.length);
-      return;
-    }
-
-    let offset = 0;
-    const segments = typeof Intl.Segmenter === "function"
-      ? Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment)
-      : Array.from(text);
-    const ends = segments.map((segment) => {
-      offset += segment.length;
-      return offset;
-    });
-    const duration = Math.min(1600, Math.max(250, ends.length * 11));
-    const start = performance.now();
-    let frame: number;
-
-    function revealFrame(now: number) {
-      const progress = Math.min(1, (now - start) / duration);
-      const index = Math.max(0, Math.floor(progress * ends.length) - 1);
-      setShown(ends[index]);
-      if (progress < 1) frame = requestAnimationFrame(revealFrame);
-    }
-
-    function finishIfNeeded() {
-      if (motion.matches || document.hidden) {
-        cancelAnimationFrame(frame);
-        setShown(text.length);
-      }
-    }
-
-    setShown(ends[0]);
-    frame = requestAnimationFrame(revealFrame);
-    motion.addEventListener("change", finishIfNeeded);
-    document.addEventListener("visibilitychange", finishIfNeeded);
-    return () => {
-      cancelAnimationFrame(frame);
-      motion.removeEventListener("change", finishIfNeeded);
-      document.removeEventListener("visibilitychange", finishIfNeeded);
-    };
-  }, [reveal, text]);
 
   return (
     <li className={replyLayout}>

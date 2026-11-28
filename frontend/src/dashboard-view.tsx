@@ -1,14 +1,14 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { MarketPicker } from "./runs/run-directory";
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, ChartNoAxesCombined, ClipboardList, LayoutGrid, PanelLeft, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,7 +16,7 @@ import { EvidenceDialog, type EvidenceTarget } from "./evidence-dialog";
 import { SiteNav } from "./site-nav";
 import { useMarket } from "./use-market";
 import {
-  eventLabel, fetchJson, MODE_LABELS, numberLabel, POLICY_LABELS, REASONS, sessionPath, STATUS_LABELS,
+  eventLabel, MODE_LABELS, numberLabel, POLICY_LABELS, REASONS, sessionPath, STATUS_LABELS,
   timeLabel, type Account, type Dashboard, type LedgerEvent, type Session,
 } from "./types";
 
@@ -29,7 +29,6 @@ const sections = [
 
 export type DashboardSection = (typeof sections)[number]["id"];
 type OpenEvidence = (target: EvidenceTarget) => void;
-type SessionSummary = Pick<Session, "id">;
 
 function hrefFor(section: DashboardSection, session?: string) {
   const query = new URLSearchParams();
@@ -55,33 +54,6 @@ function DashboardLinks({ section, requested, onNavigate }: {
         </Button>
       ))}
     </nav>
-  );
-}
-
-function SessionSelect({ requested, sessions, failed, onSelect }: {
-  requested?: string;
-  sessions: SessionSummary[];
-  failed: boolean;
-  onSelect: (value: string) => void;
-}) {
-  const current = sessions.some(({ id }) => id === requested);
-  return (
-    <div className="grid min-w-0 gap-2">
-      <span className="text-xs font-medium text-muted-foreground">Market session</span>
-      <Select value={requested ?? "_latest"} onValueChange={onSelect}>
-        <SelectTrigger className="w-full" aria-label="Market session">
-          <SelectValue>
-            {requested ? <span className="max-w-full truncate" title={requested}>{requested}</span> : "Latest session"}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent position="popper" className="w-[var(--radix-select-trigger-width)]">
-          <SelectItem value="_latest">Latest session</SelectItem>
-          {requested && !current && <SelectItem value={requested}>{requested}</SelectItem>}
-          {sessions.map(({ id }) => <SelectItem key={id} value={id}><span className="truncate">{id}</span></SelectItem>)}
-        </SelectContent>
-      </Select>
-      {failed && <p className="text-xs text-muted-foreground">Saved sessions are unavailable.</p>}
-    </div>
   );
 }
 
@@ -356,31 +328,13 @@ const headings = {
 };
 
 export function DashboardView({ requested, section = "overview" }: { requested?: string; section?: DashboardSection }) {
-  const router = useRouter();
   const { dashboard, events, problem, loading, refresh } = useMarket(requested);
   const [evidence, setEvidence] = useState<EvidenceTarget | null>(null);
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [sessionListFailed, setSessionListFailed] = useState(false);
   const session = dashboard?.session;
   const heading = headings[section];
 
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetchJson<{ items: SessionSummary[] }>("/api/sessions", { signal: controller.signal })
-      .then(({ items }) => setSessions(items))
-      .catch(() => { if (!controller.signal.aborted) setSessionListFailed(true); });
-    return () => controller.abort();
-  }, []);
-
-  function selectSession(value: string) {
-    setNavigationOpen(false);
-    router.push(hrefFor(section, value === "_latest" ? undefined : value));
-  }
-
-  const sessionSelect = (
-    <SessionSelect requested={requested} sessions={sessions} failed={sessionListFailed} onSelect={selectSession} />
-  );
+  const sessionSelect = <MarketPicker id={requested ?? session?.id} dashboard />;
 
   return (
     <>
