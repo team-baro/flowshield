@@ -21,7 +21,7 @@ Open **Dashboard → Overview**. Each asset shows the HashKey Chain block, the H
 
 ## Compare strategies
 
-Open **Strategy comparison**. The AI ladder selects among eligible candidates, the baseline uses a deterministic policy and the fixed control tests the 100 USDT size. Compare one asset at a time and try 0, 2 and 5 seconds of added hedge delay. Each row uses its own paper inventory. Adding the rows together would count the starting capital multiple times.
+Open **Strategy comparison**. The AI ladder selects among eligible candidates, the baseline uses a deterministic policy and the fixed control tests the 100 USDT size. Compare one asset at a time and try 0, 2 and 5 seconds of added hedge delay. Settled P&L covers finalized outcomes. Open P&L estimates the remaining position at the latest usable book. A flat account shows zero, and an unpriceable position shows Unavailable. Each row uses its own paper inventory. Adding the rows together would count the starting capital multiple times.
 
 ## Change a paper setting
 

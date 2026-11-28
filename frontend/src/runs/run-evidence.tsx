@@ -284,11 +284,16 @@ export function RunEvidence({
             <Table scrollLabel="Strategy comparison">
               <TableHeader>
                 <TableRow>
-                  {["Asset / strategy", "Paper P&L (USDT)", "Completed pairs", "Peak exposure", "Status"].map(
-                    (t) => (
-                      <TableHead key={t}>{t}</TableHead>
-                    ),
-                  )}
+                  {[
+                    "Asset / strategy",
+                    "Settled P&L (USDT)",
+                    "Open P&L (USDT)",
+                    "Completed pairs",
+                    "Peak exposure",
+                    "Status",
+                  ].map((t) => (
+                    <TableHead key={t}>{t}</TableHead>
+                  ))}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -299,6 +304,9 @@ export function RunEvidence({
                       <div className="text-xs text-muted-foreground">{label(a.policy)}</div>
                     </TableCell>
                     <TableCell className="font-mono">{numberLabel(a.settled_pnl, 6, true)}</TableCell>
+                    <TableCell className="font-mono">
+                      {a.open_mark_pnl == null ? "Unavailable" : numberLabel(a.open_mark_pnl, 6, true)}
+                    </TableCell>
                     <TableCell>{a.completed}</TableCell>
                     <TableCell>
                       {numberLabel(a.peak_exposure, 8)} {a.asset}

@@ -21,6 +21,7 @@ export interface ComparisonAccount {
   delay_seconds: number;
   balances: Record<string, string> | null;
   settled_pnl: string;
+  open_mark_pnl: string | null;
   completed: number;
   paused: boolean;
   peak_exposure: string;
