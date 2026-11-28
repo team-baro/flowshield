@@ -10,6 +10,7 @@ from decimal import Decimal as D
 from itertools import product
 from pathlib import Path
 
+from .market import MarketError, walk
 from .paper import new_balance
 from .v3_selector import local_selection, select_candidate
 
@@ -194,6 +195,24 @@ def apply_delta(account, key, delta):
     account["balances"][key] = str(D(account["balances"][key]) + delta)
 
 
+def open_mark(plan, frame):
+    """Cost to flatten the known residual at the recorded book, including fees and gas."""
+    if plan.get("unknown_leg"):
+        return None
+    if "dex_success_ms" not in plan:
+        return "0"
+    if not frame or quality(frame) or frame.get("book_gap"):
+        return None
+    selling = plan["direction"] == "DEX_BUY"
+    levels = frame["bids" if selling else "asks"]
+    try:
+        quote = walk(((D(price), D(size)) for price, size in levels), D(plan["residual"]))
+    except MarketError:
+        return None
+    close_cash = quote * (1 - SLIP) * (1 - FEE) if selling else -quote * (1 + SLIP) * (1 + FEE)
+    return str(D(plan["dex_cash_delta"]) + D(plan["cex_cash_delta"]) + close_cash - D(plan["gas"]))
+
+
 def evidence(frame):
     return {
         k: frame.get(k)
@@ -308,6 +327,16 @@ class V3Engine:
                 r[0]: json.loads(r[1])
                 for r in db.execute("SELECT asset,frame FROM v3_market WHERE session=?", (session,))
             }
+            plans = {p["id"]: p for p in row["plans"]}
+            for account in row["accounts"]:
+                plan_id = account["open_plan"]
+                account["open_mark_pnl"] = "0"
+                if plan_id:
+                    if plan_id not in plans:
+                        stored = db.execute("SELECT data FROM v3_plans WHERE session=? AND id=?", (session, plan_id)).fetchone()
+                        plans[plan_id] = json.loads(stored[0])
+                        row["plans"].append(plans[plan_id])
+                    account["open_mark_pnl"] = open_mark(plans[plan_id], row["market"].get(account["asset"]))
             return row
 
     def finish(self, session):
@@ -435,6 +464,9 @@ class V3Engine:
                     "book_ms",
                     "received_ms",
                     "sequence",
+                    "bids",
+                    "asks",
+                    "book_gap",
                     "fingerprint",
                     "quotes",
                     "error",

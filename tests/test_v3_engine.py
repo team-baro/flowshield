@@ -184,3 +184,15 @@ def test_invalid_model_selection_and_config_gate(engine):
     engine.finish("test")
     with pytest.raises(ValueError):
         engine.ingest("test", frame(4))
+
+
+def test_open_pnl_marks_residual_at_depth_and_omits_uncertain_exposure(engine):
+    engine.ingest("test", frame(1))
+    engine.ingest("test", frame(2))
+    a = acc(engine)
+    assert D(a["open_mark_pnl"]) > 0 and a["settled_pnl"] == "0"
+    engine.ingest("test", frame(3, liquidity=".2"))
+    assert acc(engine)["open_mark_pnl"] is None
+    engine.ingest("test", frame(4))
+    assert acc(engine)["open_mark_pnl"] == "0"
+    assert D(acc(engine)["settled_pnl"]) > 0

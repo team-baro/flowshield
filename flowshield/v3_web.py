@@ -146,12 +146,18 @@ def summarize(snap, message):
                     f"CEX {Decimal(b['cex_base']):.8f} {a['asset']} / {Decimal(b['cex_quote']):.2f} USDT."
                 )
             if a["open_plan"]:
+                mark = a["open_mark_pnl"]
+                lines.append(
+                    f"Open P&L at the last observed book: {Decimal(mark):+.4f} USDT."
+                    if mark is not None
+                    else "Open P&L unavailable for the current book or fill status."
+                )
                 plan = next(
                     (p for p in snap["plans"] if p["id"] == a["open_plan"]), None
                 )
                 if plan:
                     lines.append(
-                        f"Open plan {plan['id']}: {plan['state']}, residual {plan['residual']} {a['asset']}."
+                        f"Open plan {plan['id']}: {plan['state']}, residual {'unconfirmed' if plan.get('unknown_leg') else plan['residual'] + ' ' + a['asset']}."
                     )
         return "\n".join(lines)
     return "Ask about positions and P&L, a rejected signal, strategy comparisons or settings. Try: Set position size to 50 USDT."
