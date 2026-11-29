@@ -252,6 +252,13 @@ export function RunEvidence({
                             ? "Total quotes for " + numberLabel(quote.quantity, 8) + " " + symbol
                             : "Awaiting validated quotes"}
                       </p>
+                      {["recorded", "live"].includes(run.source) && frame.block_hash && /^0x[a-fA-F0-9]{64}$/.test(frame.block_hash) && (
+                        <Button variant="link" size="sm" className="w-fit px-0" asChild>
+                          <a href={"https://hsk.blockscout.com/block/" + frame.block_hash} target="_blank" rel="noreferrer">
+                            View block on HashKey Chain <ArrowUpRight />
+                          </a>
+                        </Button>
+                      )}
                       <SourceRecord title="Market record" value={frame} />
                     </div>
                   ) : (

@@ -36,3 +36,7 @@ Workspace keeps the conversation for this browser using an anonymous cookie. Con
 - `Target ETH only` or `Target both assets`
 
 Select **Confirm change** after reviewing the proposed value. Overview shows the applied settings version. A running session uses the new version for subsequent decisions. For a completed run, select **Replay with settings** in the sidebar to open a replay using the saved inputs and current settings. Identical settings and inputs reopen the same replay. Reopen the original run from the picker to compare results and return to its conversation.
+
+## Watch the walkthrough
+
+The [48-second demo](/trading-demo.mp4) follows a BTC trading decision from the market recording, then opens the synthetic stop-loss example and confirms a change to the position cap.

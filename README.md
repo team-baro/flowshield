@@ -56,4 +56,4 @@ With Foundry and Anvil installed, `uv run pytest -q tests/test_dex_execution.py`
 
 The DEX CLI's `cycle` and `reconcile` commands read observation files and a verified contract configuration. The default RPC path performs read-only checks and simulations. `--local-submit` is available on loopback Anvil chain ID 31337. The separate DEX journal updates positions from confirmed receipts. It records gas separately from quote P&L.
 
-Mainnet deployment and signed execution evidence are pending. [Hackathon requirements](https://dorahacks.io/hackathon/hskchainseoul/detail)
+The [private operator CLI](docs/v0.3-live.md) accepts a verified per-asset mainnet deployment and a dedicated signer. Mainnet deployment and funded fill evidence are pending. [Hackathon requirements](https://dorahacks.io/hackathon/hskchainseoul/detail)
