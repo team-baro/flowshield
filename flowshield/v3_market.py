@@ -176,10 +176,12 @@ class Books:
                 raise MarketError(self.problem)
             return self.latest[asset]
 
-    def drain(self, asset):
+    def drain(self, asset, through_ms=None):
         with self.lock:
-            history = list(self.pending[asset])
-            self.pending[asset].clear()
+            queue = self.pending[asset]
+            history = []
+            while queue and (through_ms is None or queue[0]["received_ms"] <= through_ms):
+                history.append(queue.popleft())
             gap = self.gap[asset]
             self.gap[asset] = False
             return history, gap
@@ -328,11 +330,13 @@ def observe(asset, books, rpc, rules, fixed, deadline, raw):
                     ((token_in, token_out, units, FEE, 0),),
                 )
             )
-    calls.append(("eth_getBlockByNumber", [tag, False]))
     raw["quote_requested_ms"] = now_ms()
     slot, liquidity, *values = rpc.batch(calls, deadline)
     raw["quote_received_ms"] = now_ms()
-    check = values.pop()
+    # The node can process batch requests in any order. Verify the hash after
+    # every block-pinned quote result has returned.
+    (check,) = rpc.batch([("eth_getBlockByNumber", [tag, False])], deadline)
+    raw["block_verified_ms"] = now_ms()
     raw.update(
         pool=pool,
         quoter=QUOTER,
@@ -516,7 +520,7 @@ def capture(path, assets=("ETH", "BTC"), seconds=60, interval=5, on_frame=None, 
                         DecodingError,
                     ):
                         row.update(error="SOURCE_MALFORMED", recorded_ms=now_ms())
-                    row["book_updates"], row["book_gap"] = books.drain(asset)
+                    row["book_updates"], row["book_gap"] = books.drain(asset, through_ms=row["recorded_ms"])
                     line = (canonical(row) + "\n").encode()
                     output.write(line)
                     output.flush()

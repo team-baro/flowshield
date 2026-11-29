@@ -31,8 +31,10 @@ def test_snapshots_and_versions():
     books.accept("ETH", first)
     # Each push is a complete book and may cover many exchange revisions.
     books.accept("ETH", m.snapshot(raw_book(v="219_18"), 10_100))
+    seen, gap = books.drain("ETH", through_ms=10_075)
+    assert [x["sequence"] for x in seen] == ["200_18"] and not gap
     seen, gap = books.drain("ETH")
-    assert [x["sequence"] for x in seen] == ["200_18", "219_18"] and not gap
+    assert [x["sequence"] for x in seen] == ["219_18"] and not gap
     with pytest.raises(MarketError, match="BOOK_VERSION_CONFLICT"):
         books.accept("ETH", m.snapshot(raw_book(v="219_18", b=[["1998", "2"]]), 10_200))
     with pytest.raises(MarketError, match="BOOK_VERSION_REGRESSION"):
@@ -51,12 +53,13 @@ class Quotes:
 
     def batch(self, calls, deadline):
         if len(calls) == 1:
-            assert calls[0] == ("eth_getBlockByNumber", ["latest", False])
-            return [self.block]
-        assert all(params[1] == "0x8" for method, params in calls[:-1] if method == "eth_call")
-        assert calls[-1] == ("eth_getBlockByNumber", ["0x8", False])
+            if calls[0] == ("eth_getBlockByNumber", ["latest", False]):
+                return [self.block]
+            assert calls[0] == ("eth_getBlockByNumber", ["0x8", False])
+            return [self.block | {"hash": "changed"}] if self.reorg else [self.block]
+        assert all(method == "eth_call" and params[1] == "0x8" for method, params in calls)
         values = ["0x01", "0x10"]
-        for i, (method, params) in enumerate(calls[2:-1]):
+        for i, (method, params) in enumerate(calls[2:]):
             data = bytes.fromhex(params[0]["data"][2:])
             tokens = decode(["(address,address,uint256,uint24,uint160)"], data[4:])[0]
             amount = tokens[2]
@@ -69,7 +72,7 @@ class Quotes:
                     ["uint256", "uint160", "uint32", "uint256"], [amount * 2000 // 10**12, 1, 1, 1]
                 ).hex()
             )
-        return values + ([self.block | {"hash": "changed"}] if self.reorg else [self.block])
+        return values
 
 
 def test_pinned_both_directions_and_fixed_size(monkeypatch):
