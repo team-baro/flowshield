@@ -1,5 +1,6 @@
 "use client";
 
+import { BlockLink, LiveMarket } from "./live-market";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -235,35 +236,32 @@ export function RunEvidence({
                     {symbol}
                     <p className="text-xs font-normal text-muted-foreground">/ USDT</p>
                   </div>
-                  {frame ? (
-                    <div className="grid gap-3">
-                      <Facts
-                        values={[
-                          ["HashKey block", numberLabel(frame.block, 0)],
-                          ["Book time (KST)", timeLabel(frame.book_ms ?? null)],
-                          ["HSKSwap buy", quote ? numberLabel(quote.dex_buy, 6) + " USDT" : "—"],
-                          ["HashKey Global sell", quote ? numberLabel(quote.cex_sell, 6) + " USDT" : "—"],
-                        ]}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {frame.error
-                          ? label(frame.error)
-                          : quote
-                            ? "Total quotes for " + numberLabel(quote.quantity, 8) + " " + symbol
-                            : "Awaiting validated quotes"}
-                      </p>
-                      {["recorded", "live"].includes(run.source) && frame.block_hash && /^0x[a-fA-F0-9]{64}$/.test(frame.block_hash) && (
-                        <Button variant="link" size="sm" className="w-fit px-0" asChild>
-                          <a href={"https://hsk.blockscout.com/block/" + frame.block_hash} target="_blank" rel="noreferrer">
-                            View block on HashKey Chain <ArrowUpRight />
-                          </a>
-                        </Button>
-                      )}
-                      <SourceRecord title="Market record" value={frame} />
-                    </div>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">Awaiting the first market observation.</p>
-                  )}
+                  <div className="min-w-0 space-y-3">
+                    {frame ? (
+                      <div className="grid gap-3">
+                        <Facts
+                          values={[
+                            ["HashKey block", numberLabel(frame.block, 0)],
+                            ["Book time (KST)", timeLabel(frame.book_ms ?? null)],
+                            ["HSKSwap buy", quote ? numberLabel(quote.dex_buy, 6) + " USDT" : "—"],
+                            ["HashKey Global sell", quote ? numberLabel(quote.cex_sell, 6) + " USDT" : "—"],
+                          ]}
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          {frame.error
+                            ? label(frame.error)
+                            : quote
+                              ? "Total quotes for " + numberLabel(quote.quantity, 8) + " " + symbol
+                              : "Awaiting validated quotes"}
+                        </p>
+                        {["recorded", "live"].includes(run.source) && <BlockLink hash={frame.block_hash} />}
+                        <SourceRecord title="Market record" value={frame} />
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Awaiting the first market observation.</p>
+                    )}
+                    {(symbol === "ETH" || symbol === "BTC") && <LiveMarket asset={symbol} />}
+                  </div>
                 </div>
               );
             })}

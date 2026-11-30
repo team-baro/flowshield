@@ -25,6 +25,7 @@ interface Rule {
 const routes: Record<Method, Rule[]> = {
   GET: [
     { path: /^v3\/sessions$/ },
+    { path: /^v3\/market\/(?:ETH|BTC)$/ },
     { path: new RegExp("^" + run + "/plans/[a-f0-9]{32}$") },
     { path: new RegExp("^" + run + "/results$") },
     { path: new RegExp("^" + run + "(?:/chat)?$") },

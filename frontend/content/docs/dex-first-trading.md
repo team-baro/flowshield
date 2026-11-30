@@ -10,6 +10,8 @@ Check **Market data** and **Execution** before interpreting a result. A syntheti
 
 Open **Dashboard → Overview**. Each asset shows the HashKey Chain block, the HashKey Global order book time and quotes for the same base quantity. Open **Market record** to inspect the captured fields. Prices shown in the overview are the total quote amount for the displayed quantity. An error in the source record explains why a market observation could not support a trade.
 
+Select **Check live market** under ETH or BTC to request current public HSKSwap and HashKey Global quotes. The panel shows the check time, order book time and the executable buy and sell totals for one quantity. Results can be cached for 30 seconds. If a source is unavailable, the panel shows the reason. This check leaves the recorded run intact.
+
 ## Follow a decision
 
 1. Open **Decision ledger → Trade plans**. Select a strategy and hedge delay, then open a plan.
