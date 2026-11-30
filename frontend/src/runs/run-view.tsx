@@ -145,7 +145,6 @@ export function RunView({
       <SiteNav
         current={view}
         run={id}
-        sidebar={sidebar}
         currentHref={view === "dashboard" ? dashboardHref + "&view=" + section : undefined}
         leading={
           <>

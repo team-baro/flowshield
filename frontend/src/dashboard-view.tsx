@@ -339,7 +339,7 @@ export function DashboardView({ requested, section = "overview" }: { requested?:
   return (
     <>
       <SiteNav current="dashboard" currentHref={hrefFor(section, requested)} session={session?.id ?? requested}
-        sidebar leading={
+        leading={
           <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Dashboard navigation" title="Dashboard navigation">

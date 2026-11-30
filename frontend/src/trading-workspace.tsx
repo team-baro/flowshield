@@ -106,7 +106,7 @@ function SessionWorkspace({ dashboard, events, refresh, problem, initialChat }: 
 
   return (
     <>
-      <SiteNav current="chat" session={session.id} sidebar={historyExpanded}
+      <SiteNav current="chat" session={session.id}
         currentHref={chat.selected ? "/sessions/" + encodeURIComponent(session.id) + "?chat=" + encodeURIComponent(chat.selected) : undefined}
         leading={
           <>
@@ -207,7 +207,7 @@ export function TradingWorkspace({ sessionId, initialChat }: { sessionId?: strin
   }
   return (
     <>
-      <SiteNav current="chat" session={sessionId} sidebar={loading} />
+      <SiteNav current="chat" session={sessionId} />
       {loading ? (
         <main className="mx-auto grid max-w-2xl gap-5 px-5 py-16" aria-busy="true" aria-label="Loading workspace">
           <Skeleton className="h-8 w-48" /><Skeleton className="h-6 w-72 max-w-full" /><Skeleton className="h-24" />

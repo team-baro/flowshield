@@ -55,7 +55,7 @@ export async function DocsArticle({ slug, session, run }: { slug: string; sessio
 
   return (
     <>
-      <SiteNav current="docs" currentHref={docsHref(guide.slug, session, run)} session={session} run={run} sidebar />
+      <SiteNav current="docs" currentHref={docsHref(guide.slug, session, run)} session={session} run={run} />
       <main className="mx-auto grid max-w-[90rem] items-start gap-5 px-4 pt-6 pb-16 sm:px-7 sm:pt-8 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[13rem_minmax(0,1fr)_13rem] xl:gap-12">
         <aside className="fs-enter-late hidden lg:sticky lg:top-[4.75rem] lg:block lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:p-1">
           <GuideNav current={guide.slug} session={session} run={run} />

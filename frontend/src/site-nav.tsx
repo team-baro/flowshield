@@ -12,12 +12,11 @@ const pages = [
   { id: "docs", label: "Docs" },
 ] as const;
 
-export function SiteNav({ current, currentHref, session, run, sidebar, leading, trailing }: {
+export function SiteNav({ current, currentHref, session, run, leading, trailing }: {
   current: (typeof pages)[number]["id"];
   currentHref?: string;
   session?: string;
   run?: string;
-  sidebar?: boolean;
   leading?: ReactNode;
   trailing?: ReactNode;
 }) {
@@ -38,7 +37,7 @@ export function SiteNav({ current, currentHref, session, run, sidebar, leading, 
             <span className="hidden md:inline">FlowShield</span>
           </Link>
         </div>
-        <SiteSwitch sidebar={sidebar} links={pages.map(({ id, label }) => ({
+        <SiteSwitch links={pages.map(({ id, label }) => ({
           label,
           href: id === current && currentHref ? currentHref : hrefs[id],
           active: id === current,

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 const DURATION = 240;
 const EASING = "cubic-bezier(.215,.61,.355,1)";
@@ -32,7 +31,7 @@ interface ViewLink {
   active: boolean;
 }
 
-export function SiteSwitch({ links, sidebar }: { links: ViewLink[]; sidebar?: boolean }) {
+export function SiteSwitch({ links }: { links: ViewLink[] }) {
   const motion = useContext(SwitchMotion);
   const indicator = useRef<HTMLSpanElement>(null);
   const selected = links.findIndex(({ active }) => active);
@@ -77,8 +76,7 @@ export function SiteSwitch({ links, sidebar }: { links: ViewLink[]; sidebar?: bo
 
   return (
     <nav aria-label="Main navigation"
-      className={cn("isolate w-[min(12.75rem,calc(100vw-6rem))] rounded-full bg-muted p-1 sm:w-[17rem] lg:motion-safe:transition-transform lg:motion-safe:duration-200",
-        sidebar && "lg:translate-x-28")}>
+      className="isolate w-[min(12.75rem,calc(100vw-6rem))] rounded-full bg-muted p-1 sm:w-[17rem]">
       <div className="relative grid grid-cols-3">
         <span ref={indicator} aria-hidden="true" data-slot="view-indicator"
           className="pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-full bg-primary forced-colors:hidden"
