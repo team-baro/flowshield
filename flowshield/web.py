@@ -4,7 +4,7 @@ import re
 from hmac import compare_digest
 from ipaddress import AddressValueError, IPv4Address, IPv6Address
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Path as RoutePath, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -163,6 +163,12 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
         with ledger.connection() as db:
             db.execute("SELECT id FROM sessions LIMIT 1").fetchone()
         return {"status": "ok"}
+
+    @app.get("/api/v3/market/{asset}")
+    def live_market(asset: Literal["ETH", "BTC"]):
+        from .v3_probe import probe
+
+        return probe(asset)
 
     if not hosted:
         @app.api_route("/assets/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)

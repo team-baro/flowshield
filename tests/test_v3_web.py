@@ -91,3 +91,16 @@ def test_plan_history_and_results_cover_entire_run(tmp_path):
         and results["last_event_ms"] > results["first_event_ms"]
     )
     assert any(a["selected_plans"] and a["completed"] for a in results["accounts"])
+
+
+def test_live_market_read_is_scoped_to_supported_assets(api, monkeypatch):
+    observed = []
+
+    def read(asset):
+        observed.append(asset)
+        return {"status": "ok", "asset": asset}
+
+    monkeypatch.setattr("flowshield.v3_probe.probe", read)
+    assert api.get("/api/v3/market/ETH").json() == {"status": "ok", "asset": "ETH"}
+    assert api.get("/api/v3/market/OTHER").status_code == 422
+    assert observed == ["ETH"]
