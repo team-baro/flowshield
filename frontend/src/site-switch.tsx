@@ -76,14 +76,16 @@ export function SiteSwitch({ links }: { links: ViewLink[] }) {
 
   return (
     <nav aria-label="Main navigation"
-      className="isolate w-[min(12.75rem,calc(100vw-6rem))] rounded-full bg-muted p-1 sm:w-[17rem]">
+      className="isolate w-[min(16rem,calc(100vw-6rem))] rounded-full bg-muted p-1 sm:w-[21rem]">
       <div className="relative grid grid-cols-3">
         <span ref={indicator} aria-hidden="true" data-slot="view-indicator"
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-full bg-primary forced-colors:hidden"
-          style={{ transform: translate(selected) }} />
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 px-0.5 sm:px-1 forced-colors:hidden"
+          style={{ transform: translate(selected) }}>
+          <span className="block h-full rounded-full bg-primary" />
+        </span>
         {links.map(({ href, label, active }) => (
           <Button key={label} asChild variant="ghost" size="sm"
-            className="group h-9 min-w-0 rounded-full px-0 text-[0.6875rem] hover:bg-transparent motion-reduce:transition-none sm:h-8 sm:text-sm forced-colors:aria-[current=page]:border">
+            className="group mx-0.5 h-9 min-w-0 rounded-full px-0 text-[0.6875rem] hover:bg-transparent motion-reduce:transition-none sm:mx-1 sm:h-8 sm:text-sm forced-colors:aria-[current=page]:border">
             <Link href={href} aria-current={active ? "page" : undefined}>
               <span className="text-white opacity-75 mix-blend-difference group-aria-[current=page]:opacity-100 forced-colors:text-[LinkText] forced-colors:mix-blend-normal">
                 {label}
