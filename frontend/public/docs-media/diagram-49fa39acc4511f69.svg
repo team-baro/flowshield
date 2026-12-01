@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550.4139999999999 494" width="550.4139999999999" height="494" style="--bg:#ffffff;--fg:#18181b;--line:#71717a;--surface:#f7f7f8;--border:#a1a1aa;background:var(--bg)">
+<style>
+  text { font-family: 'Arial', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="Browser" data-to="Web" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="242.0333333333333,54.900000000000006 242.0333333333333,82.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Web" data-to="API" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Server bearer token" points="242.0333333333333,119.80000000000001 242.0333333333333,196.10000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="Ledger" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="218.61616666666663,233.00000000000003 218.61616666666663,411.1 103.11933333333332,411.1 103.11933333333332,437.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Collector" data-to="Ledger" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="380.94733333333323,411.1 380.94733333333323,424.1 145.67899999999997,424.1 145.67899999999997,437.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Collector" data-to="Archive" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="380.94733333333323,411.1 380.94733333333323,424.1 412.8859999999999,424.1 412.8859999999999,437.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Venue" data-to="Collector" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="380.94733333333323,346.20000000000005 380.94733333333323,374.20000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="Venue" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="On-demand quote check" points="265.4505,233.00000000000003 265.4505,249.00000000000003 380.94733333333323,249.00000000000003 380.94733333333323,309.30000000000007" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="Web" data-to="API" data-label="Server bearer token">
+  <rect x="184.03333333333327" y="142.8" width="115.06600000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="241.5663333333333" y="157.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Server bearer token</text>
+</g>
+<g class="edge-label" data-from="API" data-to="Venue" data-label="On-demand quote check">
+  <rect x="315.94733333333323" y="255.99999999999997" width="129.91600000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="380.90533333333326" y="271.15" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">On-demand quote check</text>
+</g>
+<g class="node" data-id="Browser" data-label="Browser" data-shape="rectangle">
+  <rect x="195.1233333333333" y="18" width="93.82" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="242.0333333333333" y="36.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Browser</text>
+</g>
+<g class="node" data-id="Web" data-label="Vercel: Next.js and API gateway" data-shape="rectangle">
+  <rect x="129.1743333333333" y="82.9" width="225.718" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="242.0333333333333" y="101.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Vercel: Next.js and API gateway</text>
+</g>
+<g class="node" data-id="API" data-label="Railway: FastAPI" data-shape="rectangle">
+  <rect x="171.7818333333333" y="196.10000000000002" width="140.503" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="242.0333333333333" y="214.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Railway: FastAPI</text>
+</g>
+<g class="node" data-id="Ledger" data-label="SQLite WAL on the persistent volume" data-shape="rectangle">
+  <rect x="18" y="437.1" width="255.35799999999992" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="145.67899999999997" y="455.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">SQLite WAL on the persistent volume</text>
+</g>
+<g class="node" data-id="Collector" data-label="Bounded market collector" data-shape="rectangle">
+  <rect x="285.13133333333326" y="374.20000000000005" width="191.63199999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="380.94733333333323" y="392.65000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Bounded market collector</text>
+</g>
+<g class="node" data-id="Archive" data-label="Checksummed market recordings" data-shape="rectangle">
+  <rect x="293.35799999999995" y="437.1" width="239.05599999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="412.8859999999999" y="455.55" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Checksummed market recordings</text>
+</g>
+<g class="node" data-id="Venue" data-label="HSKSwap and HashKey Global" data-shape="rectangle">
+  <rect x="269.9408333333333" y="309.30000000000007" width="222.01299999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="380.94733333333323" y="327.75000000000006" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">HSKSwap and HashKey Global</text>
+</g>
+</svg>

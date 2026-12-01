@@ -1,25 +1,34 @@
-## Track requirements
+## Review the trading loop in three minutes
 
-FlowShield targets the Seoul HSK Chain Horizon Hackathon Track 1 for AI Agent Trading. The track covers market monitoring, spread and arbitrage signals, an automated DEX execution flow, risk and stop-loss controls, and conversational access to positions and P&L. Use the official page for eligibility, deadlines, and submission instructions. [DoraHacks Track 1](https://dorahacks.io/hackathon/hskchainseoul/detail#tracks-and-prize-breakdown)
+FlowShield enters the AI Agent Trading track with two markets on HashKey Chain. It compares exact-size ETH and BTC quotes on HSKSwap with executable spot depth on HashKey Global. The public demo runs the decisions, risk checks, fills and account ledger in paper mode. [Official track description](https://dorahacks.io/hackathon/hskchainseoul/detail)
 
-## What the demo can show
+| Time | What to do | What to look for |
+| --- | --- | --- |
+| 0:00 | Open the [market recording](/dashboard?run=market-replay), expand **Market record** for BTC, then choose **Check live market**. | Compare the recorded block and book timestamps with the on-demand quote's timestamps. |
+| 0:40 | Open the [Decision ledger](/dashboard?run=market-replay&view=ledger), filter to **AI ladder** and **0 s**, and open the BTC plan starting with `ccf3267`. | The selected 0.00083 BTC opportunity passed a later price recheck. Its paper DEX sale and CEX hedge settled +0.425943 USDT with zero residual BTC. |
+| 1:20 | Open the [synthetic hedge lab](/dashboard?run=hedge-lab&view=ledger) and inspect the ETH plan starting with `91aa127`. | An adverse move after entry triggered the stop-loss path. Hedge completion closed the 0.05 ETH exposure at a loss of 16.687691 USDT. |
+| 2:00 | In the [lab Workspace](/runs/hedge-lab), ask `Show ETH positions and P&L`, then `Set position size to 25 USDT`. Confirm the proposal and select **Replay with settings**. | The new replay applies the cap to candidate selection. Compare the two runs' chosen sizes, completed pairs and settled P&L. |
 
-| Track capability | FlowShield evidence |
+For a presentation without network access to the venues, the local seed includes the recording and synthetic lab. The live probe requires both venue connections. [Quickstart](/docs/quickstart)
+
+## Trace the track requirements
+
+| Track requirement | Inspect in FlowShield |
 | --- | --- |
-| Market and on-chain monitoring | HashKey Global spot depth, HSKSwap quotes at a recorded block and same-quantity comparisons for ETH and BTC. Earlier HSK runs use Gate. |
-| Spread signals and decisions | Eligible size ladder, bounded model selection, fresh recheck and a decision ledger with costs and wait reasons. |
-| Conversational controls | Read paper positions and P&L, or confirm changes to position size, trade cooldown, loss budget, and ETH or BTC targets. |
-| Risk controls and stop-loss | Paper accounts show incomplete hedges, exposure, stop-loss decisions and reconciliation. A separate Anvil test exercises a guarded swap, stop-loss exit, and confirmed receipts. |
-| Automated HSK mainnet execution | The linked implementation has read-only preflight support. Deployment and signed execution evidence remain pending. |
+| Monitor markets and analyze on-chain data | Exact-input sales, exact-output buys, block numbers and Global depth for the same rounded quantity. [Market record](/dashboard?run=market-replay) |
+| Detect spread opportunities and generate signals | The 25, 50 and 100 USDT ladder evaluates both directions with depth, fees, gas, slippage and a reserve. The selector chooses an eligible candidate or waits. [Trading rules](/docs/dex-first-trading) |
+| Execute autonomously and manage positions | Each paper plan links the recheck, DEX fill, CEX hedge and venue balances. The separate private runner journals signed transaction intent and reconciles the spot order. [Execution boundary](/docs/execution-boundary) |
+| Enforce risk controls and stop-loss rules | The lab exposes partial fills, residual exposure, stops and uncertain confirmations. Inspect an outstanding hedge after a bounded session ends. [Outstanding hedges](/dashboard?run=seoul-live-1202&view=strategies) |
+| Show P&L and adjust activity in conversation | Ask about positions, realized results and waits. Change the position cap, trade cooldown, loss budget or target assets and confirm the new settings. [Chat controls](/docs/chat-controls) |
 
-Operating eligibility and submission details depend on the official event rules. [DoraHacks submission requirements](https://dorahacks.io/hackathon/hskchainseoul/detail#submission-requirements)
+## Read the spread before drawing conclusions
 
-## Walkthrough for reviewers
+![Fixed-100 DEX sell edges from the bundled recording, with seven BTC observations above the 30-basis-point threshold, five usable ETH observations below it and two stale ETH books](/docs-media/recorded-edges.png)
 
-1. Open the [recorded workspace](/runs/market-replay), inspect the market source and ask why the agent waited.
-2. Switch to the [synthetic hedge lab](/runs/hedge-lab) for fills and injected faults. Open Decision ledger and follow a trade through its recheck, DEX fill and hedge.
-3. Propose one [paper control change](/docs/dex-first-trading) and confirm it. Show the new configuration version.
-4. Choose **Replay with settings**, compare strategies at different hedge delays and download the results.
-5. Present the [local execution test](/docs/execution-boundary) independently of the paper results. Attach a mainnet contract address, source verification, and signed transaction receipt when available.
+The chart prices a single direction at a fixed size in the 35-second recording. Each point represents an observation. A completed pair also needs an eligible account, a fresh recheck and a filled hedge. Compare the AI ladder, deterministic baseline and fixed-100 control at the same delay to see how their actual decisions differ. [Strategy comparison](/dashboard?run=market-replay&view=strategies)
 
-Report the observation window, fee assumptions, fills, and failures with any numerical result. A demo can verify behavior and traceability. Sustained profitability requires broader market runs and observed execution costs.
+## Scope of the evidence
+
+The market recording demonstrates decision traceability. The synthetic stop demonstrates how a loss reaches the ledger. Sustained profitability would require longer out-of-sample market windows, fees, gas, delayed and partial hedges, and every open exposure. Each run starts fresh comparison accounts.
+
+The available execution evidence includes public mainnet quotes, signed transactions on local Anvil and controlled exchange-response tests. Verification of a funded mainnet pair still needs a deployed executor address, a canonical swap receipt, the authenticated exchange order and fills, and a reconciliation of both venue balances. [DEX execution boundary](/docs/execution-boundary)

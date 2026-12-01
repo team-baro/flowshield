@@ -1,28 +1,44 @@
-## What chat controls
+## Where orders execute
 
-The workspace runs the paper engine. Its settings change simulated trade decisions for the selected session. The web UI reads paper positions and P&L from the ledger. Confirmation records a new paper configuration version.
+The public Workspace, including its running market sessions, uses paper balances. Quoting a HashKey block through the dashboard reads public chain data. The separate private runner can sign a swap with an operator-controlled key and manage the corresponding spot hedge.
 
-## What the DEX CLI verifies
+```mermaid
+flowchart TD
+    accTitle: How a verified paper signal can reach the private operator
+    accDescr: An independent private recheck precedes journaled DEX and exchange submissions. Confirmed fills settle, while unknown responses stay open for reconciliation.
+    Signal["Current AI candidate in a live-feed PAPER run"] --> Check["Private operator rechecks signal, accounts and limits"]
+    Check -->|Eligible and authorized| Reserve["Journal intent and signed transaction hash"]
+    Reserve --> Dex["Submit bounded HSKSwap transaction"]
+    Dex -->|Canonical receipt| Hedge["Submit Global limit IOC for the net base change"]
+    Hedge --> Settle["Reconcile fills, fees and residual inventory"]
+    Dex -->|Unknown outcome| Review["Keep intent open for reconciliation"]
+    Hedge -->|Unknown outcome| Review
+```
 
-The separate DEX CLI can run read-only mainnet checks or perform a contract preflight. It verifies the chain and configured assets and router, quotes the intended swap, and simulates a call with amount and deadline bounds.
+## What each environment proves
 
-| Environment | Verified scope |
+| Environment | Evidence |
 | --- | --- |
-| HSK mainnet, chain ID 177 | Read-only contract checks, quotes, and preflight when configured |
-| Loopback Anvil, chain ID 31337 | Opt-in transaction submission, confirmed receipts, and position reconciliation in a local integration test |
+| Hosted demo | Mainnet pool identity and exact-size quotes, public Global books, simulated fills, P&L and faults replayed in the ledger. |
+| Local Anvil | Executor deployment, keystore signing, bounded swaps, emitted events and confirmed local receipts. Exchange integration tests use controlled responses. |
+| Funded operator | Requires an authorized team deployment and funded accounts. Publishing a reconciled live pair requires its deployment address, swap receipt, spot order, fills and venue inventory changes. These production artifacts are pending. |
 
-The contract guards the pair, route, amounts, deadline, execution ID, and allowed operator. The execution journal uses confirmed receipts to settle actual positions on the local chain. If submission returns an uncertain result, the journal blocks another order while it reconciles the existing request.
+## Understand the funded controls
 
-## Verify locally
+Each FlowShield executor is bound to its chain, router, token pair, fee tier and treasury. Buys use exact output with a maximum quote input. Sells use exact input with a minimum output. The contract enforces the operator, caps, deadline, pause state and a single-use execution ID.
 
-Run the contract tests and local integration checks with Foundry and Anvil available.
+The private `auto` path accepts one eligible, current AI decision from a running live-feed PAPER journal. It independently checks the source block, exact quantity, fresh prices, inventories and operator limits. The signed hash and CEX client order ID are stored before their respective external submissions. The hedge follows a verified DEX outcome and uses a Global limit immediate-or-cancel order.
+
+A partial hedge changes the remaining base exposure. The journal tracks actual fill quantities and fee units, including fees in the base token and dust below the venue minimum. Unknown receipts, missing order evidence and unresolved residuals can require operator reconciliation. The journal records native gas and uses an operator-supplied HSK/USDT bound for its USDT valuation.
+
+## Verify the interfaces locally
+
+With Foundry, Anvil and the locked Python environment available, run the contract and execution tests from the repository root.
 
 ```sh
 forge test
-uv run --locked pytest -q tests/test_dex_execution.py
-uv run --locked python -m flowshield.dex_execution status
+uv run --locked pytest -q tests/test_dex_execution.py tests/test_v3_live.py
+uv run --locked python -m flowshield.v3_live --help
 ```
 
-The integration test deploys the executor to local Anvil with mock tokens, a mock router, and test quotes. It exercises preflight, an entry, receipt confirmation, a stop-loss exit, and final position reconciliation.
-
-Verified project evidence currently ends at local execution. HSK mainnet deployment and signed mainnet transaction evidence remain pending. Read [Hackathon Track 1](/docs/hackathon-track) for the demo evidence checklist.
+The repository's `docs/v0.3-live.md` lists the private operator configuration, preflight checks, execution limits and recovery procedure. For the public demonstration, open the synthetic lab and inspect a partial hedge or timeout in **Decision ledger**. [Hedge lab](/dashboard?run=hedge-lab&view=ledger)

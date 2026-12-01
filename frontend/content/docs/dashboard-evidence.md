@@ -1,30 +1,36 @@
-## HSK dashboard
+## Start with the market record
 
-This guide describes the HSK / USDT workspace. For market-replay, hedge-lab and other ETH or BTC sessions, use the [ETH and BTC trading guide](/docs/dex-first-trading).
+Open **Overview** on the market replay. ETH and BTC each have a chain block, book timestamp and quotes for a specified base quantity. The buy and sell figures are totals in USDT for that quantity. Expand **Market record** to inspect the recorded input. **View block on HashKey Chain** opens the recorded block for a live-data or recorded observation. [Market overview](/dashboard?run=market-replay)
 
-## Read the market overview
+Choose **Check live market** to read both venues now. Its separate panel gives the check time, the book's own timestamp, base quantity, both venues' buy and sell totals and an explorer link when available. Reads may reuse the most recent result for 30 seconds. An old book or insufficient depth can make a quote unavailable while the rest of the replay remains usable.
 
-Open the [dashboard](/dashboard) or name a session in the URL, for example [`/dashboard?session=demo`](/dashboard?session=demo). The summary shows valid and rejected observations, quote size, and last read time in KST. The chart shows the cost-adjusted edge from recorded observations. Select a chart point to open its evidence.
+## Compare independent accounts
 
-## Compare paper strategies
+Choose **Strategy comparison**, then select an asset, a strategy and one hedge delay. Every account begins with 1,000 USDT equivalent for that asset, split across the DEX and CEX in cash and base inventory. There are 18 alternative accounts across two assets, three policies and three delays. Summing their balances or results would count parallel experiments as one portfolio.
 
-The strategies table combines four entry thresholds with two cost models. Switch between **Base costs** and **Stress costs** to see the corresponding accounts.
+![Strategy comparison showing alternative paper accounts, realized results, open marks and hedge delay selection](/docs-media/strategy-comparison.png)
 
-| Threshold | Interpretation |
+| Field | How to interpret it |
 | --- | --- |
-| +30 bps | Baseline requires an expected edge of at least 0.30% after modeled costs. |
-| +5 bps | A lower threshold requires at least 0.05% after modeled costs. |
-| 0 bps | Break-even accepts a nonnegative expected net result. |
-| -10 bps | The loss-tolerant experiment allows an expected loss of up to 0.10% to compare trade frequency. |
+| Settled P&L | USDT cash result booked through the ledger. A fully hedged pair can settle a loss. A confirmed DEX revert can incur modeled gas. |
+| Open P&L | Estimated net result if the residual were hedged using the last usable depth. A flat account shows zero. An unknown fill, stale book or inadequate depth can make the estimate unavailable. |
+| Peak exposure | Largest temporary unhedged base quantity for that comparison account. Units are ETH or BTC. |
+| Status and inventory | Identify paused accounts and in-progress plans. Check each venue's base inventory and quote cash below the table. |
 
-A signal is a candidate decision. A fill is a confirmed paper outcome after a fresh observation and risk checks. **Net P&L** shows simulated outcomes in USDT. **Loss used** tracks the running sum of losing fills per account. **Balances** opens the exchange-by-exchange paper holdings.
+## Read a plan from signal to settlement
 
-## Follow the evidence
+In the recorded [Decision ledger](/dashboard?run=market-replay&view=ledger), filter to the zero-delay AI ladder and open BTC plan `ccf3267`. Look at the selection, initial observation, recheck and fills in order. Expand individual records when you need exact quantities, timestamps, sequence, block hash or candidate ID.
 
-Open an **Event** link from the dashboard ledger or a chat reply. It includes the decision, the rejection reason when available, and the configuration version. Use the related **Observation** link to inspect the source block, Gate order book ID, exact-size quotes, and stored source payload under **Raw data**.
+![Trade plan showing the chosen BTC candidate, fill quantity, recheck and paper execution evidence](/docs-media/plan-evidence.png)
 
-Keep event and observation IDs together when recording evidence. An observation identifies the input; an event identifies an account's decision for that input.
+The example has an expected net of +0.475930 USDT, an actual **paper** settlement of +0.425943 USDT and zero residual BTC. The modeled reserve is 0.05 USDT. The plan reports simulated gas and hedge fees separately. A plan's expected edge is a point-in-time estimate, so compare the actual prices and quantities on both legs when explaining the final result.
 
-## Export for review or replay
+Use **Recent events** to investigate waits, stale input and rejections. An event linked from chat opens its recorded reason. A trade plan's timeline reads the full plan history even when an early event has fallen outside the recent-event list. **Download results** exports the run window and per-account candidate observations, selected plans, completed pairs, peak exposure, balances and settled results as JSON.
 
-Choose **Export session** to save the session, paper accounts, configuration versions, observations, and events as JSON. Use the observation-only JSONL export for [replaying a session](/docs/session-modes). The dashboard keeps the source badge visible so exported results can be read in context.
+## Check exposure at the end of collection
+
+On the hosted December 2 session, **Complete** describes the end of the 60-second collection window. The final ledger still contains six BTC baseline and fixed-100 comparison accounts awaiting a CEX hedge. Open their strategy rows and plans to inspect the outstanding quantities. They remain separate from completed pairs and settled P&L. [End-of-window example](/dashboard?run=seoul-live-1202&view=strategies)
+
+## Read legacy results
+
+The WHSK/Gate dashboard compares four thresholds under base and stress costs. **Balances** shows each account's venue holdings. **Event** and **Observation** links lead to the decision and raw market evidence. **Export session** provides the legacy JSON bundle. [Legacy dashboard](/dashboard?session=demo)

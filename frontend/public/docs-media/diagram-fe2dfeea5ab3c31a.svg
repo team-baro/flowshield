@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 555.0835 884.6199999999999" width="555.0835" height="884.6199999999999" style="--bg:#ffffff;--fg:#18181b;--line:#71717a;--surface:#f7f7f8;--border:#a1a1aa;background:var(--bg)">
+<style>
+  text { font-family: 'Arial', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="Price" data-to="Gate" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="220.0025,54.900000000000006 220.0025,82.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Gate" data-to="Wait" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No" points="175.66583333333332,304.5833333333333 175.66583333333332,656.22 100.84850000000003,656.22 100.8485,716.52" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Gate" data-to="Choose" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Yes" points="264.33916666666664,304.5833333333333 264.33916666666664,364.91999999999996 339.15649999999994,364.91999999999996 339.15649999999994,425.22" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Choose" data-to="Check" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Candidate" points="339.15649999999994,462.12 339.15649999999994,538.4200000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Check" data-to="Fill" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Passed" points="339.15649999999994,575.32 339.15649999999994,651.62" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Fill" data-to="Hedge" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="339.15649999999994,688.52 339.15649999999994,716.52" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Hedge" data-to="Open" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Residual remains" points="297.58483333333334,753.42 297.58483333333334,769.42 225.55999999999997,769.42 225.56,829.7199999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Hedge" data-to="Close" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Neutralized" points="380.72816666666665,753.42 380.72816666666665,769.42 452.753,769.42 452.753,829.7199999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="Gate" data-to="Wait" data-label="No">
+  <rect x="85.34850000000003" y="663.22" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="100.70750000000004" y="678.37" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No</text>
+</g>
+<g class="edge-label" data-from="Gate" data-to="Choose" data-label="Yes">
+  <rect x="320.65649999999994" y="371.91999999999996" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="338.98549999999994" y="387.06999999999994" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Yes</text>
+</g>
+<g class="edge-label" data-from="Choose" data-to="Check" data-label="Candidate">
+  <rect x="306.15649999999994" y="485.12" width="65.17" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="338.7414999999999" y="500.27" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Candidate</text>
+</g>
+<g class="edge-label" data-from="Check" data-to="Fill" data-label="Passed">
+  <rect x="311.65649999999994" y="598.32" width="54.478" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="338.8954999999999" y="613.47" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Passed</text>
+</g>
+<g class="edge-label" data-from="Hedge" data-to="Open" data-label="Residual remains">
+  <rect x="175.55999999999997" y="776.42" width="99.028" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="225.07399999999998" y="791.5699999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Residual remains</text>
+</g>
+<g class="edge-label" data-from="Hedge" data-to="Close" data-label="Neutralized">
+  <rect x="416.253" y="776.42" width="72.298" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="452.402" y="791.5699999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Neutralized</text>
+</g>
+<g class="node" data-id="Price" data-label="Quote the same quantity at both venues" data-shape="rectangle">
+  <rect x="87.87750000000001" y="18" width="264.24999999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="220.0025" y="36.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Quote the same quantity at both venues</text>
+</g>
+<g class="node" data-id="Gate" data-label="Costs, inventory and quality pass?" data-shape="diamond">
+  <polygon points="220.0025,82.9 353.0125,215.91 220.0025,348.91999999999996 86.9925,215.91" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="220.0025" y="215.91" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Costs, inventory and quality pass?</text>
+</g>
+<g class="node" data-id="Wait" data-label="Record a wait reason" data-shape="rectangle">
+  <rect x="18" y="716.52" width="165.697" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="100.8485" y="734.97" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Record a wait reason</text>
+</g>
+<g class="node" data-id="Choose" data-label="Selector chooses an eligible ID or WAIT" data-shape="rectangle">
+  <rect x="203.69700000000003" y="425.22" width="270.91899999999987" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="339.15649999999994" y="443.67" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Selector chooses an eligible ID or WAIT</text>
+</g>
+<g class="node" data-id="Check" data-label="Recheck a later block and fresh book" data-shape="rectangle">
+  <rect x="209.99549999999996" y="538.4200000000001" width="258.322" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="339.15649999999994" y="556.8700000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Recheck a later block and fresh book</text>
+</g>
+<g class="node" data-id="Fill" data-label="Record the DEX fill" data-shape="rectangle">
+  <rect x="264.45899999999995" y="651.62" width="149.39499999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="339.15649999999994" y="670.07" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Record the DEX fill</text>
+</g>
+<g class="node" data-id="Hedge" data-label="Hedge against a post-fill Global book" data-shape="rectangle">
+  <rect x="214.44150000000002" y="716.52" width="249.4299999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="339.15649999999994" y="734.97" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Hedge against a post-fill Global book</text>
+</g>
+<g class="node" data-id="Open" data-label="Track exposure and reconciliation" data-shape="rectangle">
+  <rect x="102.69750000000002" y="829.7199999999999" width="245.72499999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="225.56" y="848.17" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Track exposure and reconciliation</text>
+</g>
+<g class="node" data-id="Close" data-label="Settle the paper result" data-shape="rectangle">
+  <rect x="368.4225" y="829.7199999999999" width="168.661" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="452.75300000000004" y="848.17" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Settle the paper result</text>
+</g>
+</svg>

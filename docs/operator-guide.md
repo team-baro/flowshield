@@ -1,95 +1,83 @@
-# FlowShield operator guide
+# Operate a FlowShield demo
 
-FlowShield tracks the same trade size on HSKSwap and Gate. The workspace shows paper positions, trade decisions, and their source observations. The Next.js frontend and Python FastAPI backend live in the same repository.
+Use the bundled capture for a repeatable ETH/BTC session, or start a short collector for current HashKey Global and HSKSwap market data. Both modes execute against paper balances. The [judging walkthrough](v0.3-demo.md) includes an exact BTC plan ID and expected results.
 
-## Run locally
+## Start from a clean checkout
 
-Use Python 3.12, uv, and Node.js 20.9 or later. Run the commands from the repository root.
-
-In the first terminal, seed the demo and start the API on port 8000.
+Use Python 3.12, uv, Node.js 20.9 or later, and npm. From the repository root, start the API in one terminal. The seed installs `market-replay` from the bundled capture and `hedge-lab` from synthetic fault scenarios.
 
 ```sh
-uv run --locked flowshield replay --session demo
+uv sync --locked
+uv run --locked python -m flowshield.v3_runner seed
 uv run --locked flowshield serve
 ```
 
-If the `demo` session already exists, reuse it or choose a new session name. In the second terminal, install the frontend dependencies and start Next.js on port 3000.
+Start Next.js in a second terminal.
 
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-- [Demo workspace](http://127.0.0.1:3000/sessions/demo)
-- [Demo dashboard](http://127.0.0.1:3000/dashboard?session=demo)
-- [In-app docs](http://127.0.0.1:3000/docs)
-- [FastAPI reference](http://127.0.0.1:8000/docs)
+Open the [local Workspace](http://127.0.0.1:3000/runs/market-replay), [Dashboard](http://127.0.0.1:3000/dashboard?run=market-replay) or [Docs](http://127.0.0.1:3000/docs). The default API listens on loopback port 8000 and uses `data/flowshield.sqlite3`. A local production build uses `npm --prefix frontend run build` followed by `FLOWSHIELD_LOCAL_MODE=1 npm --prefix frontend run start` on loopback.
 
-Start both processes from the same checkout. When passing a custom `--db` to the Python CLI, use the same path to seed or collect data and serve it. Next.js forwards `/api/*` to `http://127.0.0.1:8000` by default. Set `FLOWSHIELD_API_ORIGIN` before starting Next.js if the API uses a different origin.
+```sh
+curl -fsS http://127.0.0.1:8000/healthz
+curl -fsS http://127.0.0.1:3000/api/v3/sessions
+curl -fsS http://127.0.0.1:3000/api/v3/sessions/market-replay/results
+```
 
-To run a production build on your machine, run `npm --prefix frontend run build` followed by `FLOWSHIELD_LOCAL_MODE=1 npm --prefix frontend run start`. Use this flag only on loopback. The [README](../README.md#run-locally) lists the required environment variables for a hosted demo.
+The health check verifies ledger access. Inspect the result payload for the source, paper mode and each independent account's outcome. For one recorded lifecycle, open the [local plan detail](http://127.0.0.1:3000/api/v3/sessions/market-replay/plans/ccf3267a8a2e89a2c358cff768c1b80a).
 
-## Deploy the backend on Railway
+## Collect, replay and compare
 
-Deploy the root Dockerfile to one API replica and mount a Railway volume at `/data`. The app stores SQLite at `/data/flowshield.sqlite3` and uses the same volume for the WAL. It requires the volume at startup. Set `PORT` to the service port, configure `/healthz` as the health check, and allow `healthcheck.railway.app` alongside the service's exact hostname in `FLOWSHIELD_ALLOWED_API_HOSTS`.
+With the API running, use a third terminal. Give each **new collection window** a fresh session ID. A running session with the same ID resumes to its original deadline. Reusing a completed ID returns the stored snapshot. Checking the live market in the UI performs a one-off read. It never starts this collector.
 
-Set a dedicated `FLOWSHIELD_API_TOKEN` with at least 32 URL-safe characters. Application requests require the token. Keep it in server-side variables and configure the Next.js gateway with the same token and the backend's HTTPS origin. Health checks report whether the API can read the ledger. FastAPI's interactive docs are disabled in this deployment.
+```sh
+uv run --locked python -m flowshield.v3_runner paper --session stage-live --seconds 60 --interval 5
+uv run --locked python -m flowshield.v3_runner replay --session stage-live
+uv run --locked python -m flowshield.v3_runner replay --session rehearsal --file config/v3-demo.jsonl
+```
 
-Set `FLOWSHIELD_SEED_DEMO=1` to initialize a new ledger with synthetic data. When a ledger already exists, the API opens it as-is. Upload only the Docker build inputs and exclude local databases, environment files, and frontend build artifacts.
+Open the [stage dashboard](http://127.0.0.1:3000/dashboard?run=stage-live) while `paper` is running. Read the replay command output for the new session ID and open that ID in Dashboard. The file import validates the capture and its adjacent manifest. To place the journal elsewhere, pass `--db PATH` **before** the subcommand to both `python -m flowshield.v3_runner` and `flowshield`. Serve the same file that received the observations.
 
-## Read the session badge
+| Symptom | What to inspect |
+| --- | --- |
+| No fills | Inspect the latest observation gap or rejection, then compare the matched quantity, both books' age/depth, net edge after costs, available inventory and selector decision. |
+| `COMPLETE` with an open plan | Inspect that plan's residual, last book sequence and last observation time. The window may close before a fresh hedge arrives. Settled P&L excludes the open exposure. |
+| Replay with settings differs from the frozen numbers | Confirm the source capture, account, delay and settings version. An intentionally resized replay gets independent accounts. A comparison at different delays measures different hedge timing. |
+| Public live check unavailable | Read the precise gap/staleness reason and observation timestamp. The frozen source capture and synthetic lab can be shown independently while upstream data recovers. |
+| A chat setting looks unchanged | Confirm the proposal and check the selected run and version. For a completed run, choose **Replay with settings** to apply the new controls to new decisions. |
 
-| Mode | Data source | Trading results |
+## Deployment settings
+
+Run one Railway API replica from the [root Dockerfile](../Dockerfile) and mount a persistent volume at `/data`. The entry point checks the Railway mount path, grants the service user access and then runs unprivileged. It seeds the v3 reference runs on startup and can launch an optional collector in the same service. Deploy the [Next.js frontend](../frontend) to Vercel with project root `frontend`.
+
+| Configure on | Variable or setting | Purpose |
 | --- | --- | --- |
-| Synthetic demo | Built-in synthetic quotes | Simulated fills and balances |
-| Replay | Recorded observations loaded from an export | New paper decisions evaluated against recorded inputs |
-| Paper trading | Live public HSKSwap and Gate quotes | Simulated fills and balances |
+| Railway | `RAILWAY_VOLUME_MOUNT_PATH=/data` | Railway provides this when the volume is mounted. The journal at `/data/flowshield.sqlite3` and capture files survive app restarts. |
+| Railway | `PORT`, health check `/healthz` | The hosting platform supplies the port. Health checks verify that SQLite is readable. |
+| Railway | `FLOWSHIELD_ALLOWED_API_HOSTS` | Comma-separated exact service hostname and `healthcheck.railway.app`, without ports. |
+| Railway and Vercel servers | `FLOWSHIELD_API_TOKEN` | Matching private token, 32 to 256 URL-safe characters using letters, digits, underscore or hyphen. Store it in the server environment. |
+| Vercel | `FLOWSHIELD_API_ORIGIN` and `FLOWSHIELD_WEB_ORIGIN` | Exact HTTPS Railway origin and public frontend origin. Visitors use the frontend gateway. Hosted interactive FastAPI reference pages are disabled. |
+| Railway, optional | `FLOWSHIELD_PAPER_SECONDS`, `FLOWSHIELD_PAPER_INTERVAL`, `FLOWSHIELD_PAPER_SESSION` | Duration defaults to 0, which leaves the collector idle. Enable with 1 to 3,600 seconds, an interval of 1 to 300 seconds (default 5), and a new stable session ID. |
+| Railway, legacy | `FLOWSHIELD_SEED_DEMO=1` | Also seeds the WHSK/Gate synthetic session when creating a new database. v3 reference runs have a separate startup seed. |
 
-Paper trading models both legs of a paired trade as filling in full. Each threshold and cost-model combination has its own paper account. Balances and P&L are simulation outputs. Zero fills are a valid result.
+Keep funded credentials and private journals on the [operator's private host](v0.3-live.md). The public demonstration requires only public market access and a server-to-server API token. Its browser cookie scopes chat history and pending proposals. Confirmed v3 trading settings are shared by visitors to the selected run. [Railway startup](../flowshield/railway_api.py) | [Gateway configuration](../frontend/src/server/security.ts)
 
-To collect a short window of public market data, leave the web app and API running and use another terminal.
+## Back up and rehearse recovery
 
-```sh
-uv run --locked flowshield paper --session hsk-paper --seconds 75
-```
-
-Open [the session workspace](http://127.0.0.1:3000/sessions/hsk-paper) or [the matching dashboard](http://127.0.0.1:3000/dashboard?session=hsk-paper). Leave out `--seconds` for the configured session length. A session can be resumed before its original deadline with `uv run --locked flowshield paper --session hsk-paper --resume`.
-
-## Ask questions and confirm changes
-
-`Show my positions and P&L`, `Why was a trade rejected?`, and `Compare strategies` read the selected session's ledger and paper accounts. Follow-ups such as `What about stress costs?` and `What about +5 bps?` use the earlier question in the same conversation.
-
-| Control | Tested English prompt | Effect after confirmation |
-| --- | --- | --- |
-| Position size | `Set position size to 25 USDT` | Sets target order notional above 0 and up to 250 USDT. |
-| Trade cooldown | `Set trade cooldown to 20 seconds` | Sets the minimum time between confirmed paper fills for each account. Zero removes the cooldown. Polling has its own interval. |
-| Loss budget | `Set loss budget to 1 USDT` | Caps cumulative simulated losses per account above 0 and up to 2 USDT. |
-| Target asset | `Disable HSK` or `Enable HSK` | Pauses or resumes paper entries for HSK / USDT, the only supported market pair. |
-
-The assistant shows the proposed values before applying them. Select **Confirm change** to save a new configuration version. In a running paper session, the new settings apply from the next signal. In a completed demo, the saved version shows that confirmation worked. Use a running paper session to observe its effect on new decisions.
-
-## Inspect and export the evidence
-
-1. Open an **Event** link from the assistant's answer or the dashboard ledger. Check the decision, reason, and configuration version.
-2. Follow the linked **Observation** to inspect the timestamp, source block, Gate order book ID, and exact-size quotes. Expand **Raw data** to see the stored payload.
-3. Select **Export session** on the dashboard to download the paper accounts, configuration versions, observations, and events as JSON.
-
-To export observations for replay, write a JSONL file and import it under a new session name.
+Preserve the SQLite journal together with `recordings/` and `imported-recordings/` under its parent directory. Use SQLite's online backup facility so committed WAL changes are included. Capture files may still grow during collection. Finish the bounded window before taking a complete archival copy. For a local rehearsal, choose a new output directory and run the following from the repository root with the `sqlite3` command installed.
 
 ```sh
-uv run --locked flowshield export hsk-paper --observations > data/hsk-paper.jsonl
-uv run --locked flowshield replay --session hsk-replay --file data/hsk-paper.jsonl
+backup_dir=$(mktemp -d)
+sqlite3 data/flowshield.sqlite3 ".backup '$backup_dir/flowshield.sqlite3'"
+for dirname in recordings imported-recordings; do
+  if [ -d "data/$dirname" ]; then cp -R "data/$dirname" "$backup_dir/"; fi
+done
+sqlite3 "$backup_dir/flowshield.sqlite3" 'PRAGMA integrity_check;'
 ```
 
-## DEX execution boundary
+Expect `ok`. On a separate loopback port, start `uv run --locked flowshield --db "$backup_dir/flowshield.sqlite3" serve --port 8001` and open its results endpoint. Compare a plan ID, its fills and final residual with the source. For a recording, check the archived byte count and SHA-256 against its manifest. A copy of a SQLite file alone may omit its active WAL or the recording required to reproduce results. [Capture archive code](../flowshield/v3_runner.py)
 
-The workspace controls the paper engine. The separate DEX CLI performs read-only mainnet checks and preflight simulations. Submission is available on local loopback Anvil chain ID 31337. Its execution journal settles positions from confirmed receipts. Mainnet deployment and signed execution have no verified evidence.
-
-The [AI Agent Trading track](https://dorahacks.io/hackathon/hskchainseoul/detail#tracks-and-prize-breakdown) covers market monitoring, on-chain signal analysis, autonomous execution, risk controls, and conversational access. Use the dashboard and chat to demonstrate observation, decision evidence, and paper controls. Anvil tests cover local execution and stop-loss. Sustained profitability, autonomous mainnet orders, and mainnet deployment require separate evidence.
-
-With Foundry and Anvil installed, run the local integration tests from the repository root.
-
-```sh
-forge test
-uv run --locked pytest -q tests/test_dex_execution.py
-```
+For the earlier WHSK/Gate experiment, including its eight independent threshold/cost combinations and the legacy session URL, see the [original development decisions](development-plan.md).

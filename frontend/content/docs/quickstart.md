@@ -1,37 +1,47 @@
-## Start the API and demo
+## Review the hosted demo
 
-Use Python 3.12, uv, and Node.js 20.9 or later. Run the commands from the repository root. In the first terminal, install the Python dependencies, seed the ETH and BTC demos and the legacy HSK session, and start FastAPI on port 8000.
+Open the recorded Workspace and send `Show BTC positions and P&L`. The zero-delay AI ladder has one completed pair. Open **Dashboard**, choose **Decision ledger**, filter to that policy and delay, and select BTC plan `ccf3267`. Its timeline connects the initial signal to a fresh recheck and subsequent paper hedge. [Start the recording](/runs/market-replay)
+
+For the failure case, open the synthetic hedge lab and inspect **Recent events**. A wait or timeout has a reason and a link to the plan when one exists. [Inspect the hedge lab](/dashboard?run=hedge-lab&view=ledger)
+
+## Start a local copy
+
+Use Python 3.12, uv and a Node.js version supported by the frontend (20.9 or later). Run these commands from the repository root in terminal one.
 
 ```sh
 uv sync --locked
 uv run --locked python -m flowshield.v3_runner seed
-uv run --locked flowshield replay --session demo
 uv run --locked flowshield serve
 ```
 
-The ETH and BTC seed creates market-replay and hedge-lab. It is safe to rerun. The legacy replay command creates a completed session named `demo`. If that session already exists, start the server and reuse it. For a second demo, choose a distinct session name.
+The seed creates the checksummed `market-replay` run and deterministic `hedge-lab` fixture. You can rerun the seed against the same database. FastAPI listens on loopback port 8000.
 
-## Start the web app
-
-In a second terminal, install frontend dependencies and start Next.js on port 3000.
+In terminal two, start Next.js.
 
 ```sh
 npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open `http://127.0.0.1:3000` in a browser. Start with the [ETH and BTC walkthrough](/docs/dex-first-trading) for the recorded market and synthetic execution demos. For the HSK examples below, open the [HSK demo](/sessions/demo) and its [market dashboard](/dashboard?session=demo).
+Open `http://127.0.0.1:3000`. Try **Workspace**, **Dashboard** and **Docs**. In a run, the top switch carries that run between views. Use **Market session** in the sidebar to choose another capture. On small screens open the menu first.
 
-## Trace your first answer
+## Confirm the local run
 
-1. Open the workspace and ask `Why was a trade rejected?`.
-2. Open an **Event** link. Check the decision, reason, and configuration version.
-3. Follow the linked **Observation** to inspect its block, Gate order book ID, quotes, and raw payload.
+| Check | Expected result |
+| --- | --- |
+| Open `/runs/market-replay` | The composer appears immediately. The run resolves to recorded markets and paper execution. |
+| Open `/dashboard?run=market-replay&view=strategies` | The fixed-100, zero-delay BTC account shows one completed pair and about +0.966715 USDT. |
+| Open `/runs/hedge-lab` and enter `Target ETH only` | A proposal appears. After **Confirm change**, asking for settings shows ETH as the target. |
+| Select **Replay with settings** | A replay opens with the confirmed targets and the fixture's saved input. |
 
-Try `Show my positions and P&L` and follow with `What about stress costs?`. The assistant reads the saved ledger under a different cost model in the same conversation.
+To include the original HSK / USDT example, run `uv run --locked flowshield replay --session demo` once in the same checkout. If that session already exists, open it using the picker.
 
-## Save a paper setting
+## Collect new observations
 
-Ask `Set trade cooldown to 20 seconds`. Review the proposal and select **Confirm change**. The saved response shows the new configuration version. The demo is already complete, so use a running paper session to watch a confirmed change affect future decisions.
+Run the following in terminal three while the two servers remain open.
 
-If the workspace cannot load a session, check that FastAPI is running and that the seed command and server use the same database path. See [Deployment and security](/docs/deployment-security) for a different API port or production preview.
+```sh
+uv run --locked python -m flowshield.v3_runner paper --session local-live --seconds 60 --interval 5
+```
+
+Open `http://127.0.0.1:3000/runs/local-live` during collection and check the market's block and book timestamps. The prior demo recording stays available if a venue returns stale data. For port changes, local production builds and persistent storage, see [Deployment and security](/docs/deployment-security).

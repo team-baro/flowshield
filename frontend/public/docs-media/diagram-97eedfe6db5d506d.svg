@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 558.0652499999999 332.5" width="558.0652499999999" height="332.5" style="--bg:#ffffff;--fg:#18181b;--line:#71717a;--surface:#f7f7f8;--border:#a1a1aa;background:var(--bg)">
+<style>
+  text { font-family: 'Arial', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="Capture" data-to="Paper" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="151.23649999999998,54.900000000000006 151.23649999999998,82.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Paper" data-to="Archive" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="151.23649999999998,119.80000000000001 151.23649999999998,133.8 211.49874999999997,133.8 211.49874999999997,147.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Archive" data-to="Replay" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="211.49874999999997,184.70000000000002 211.49874999999997,198.70000000000002 326.02149999999995,198.70000000000002 326.02149999999995,212.70000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Fixture" data-to="Replay" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="440.5442499999999,184.70000000000002 440.5442499999999,198.70000000000002 326.02149999999995,198.70000000000002 326.02149999999995,212.70000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Paper" data-to="Ledger" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="151.23649999999998,119.80000000000001 151.23649999999998,133.8 241.63891666666663,133.8 241.63891666666663,277.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Replay" data-to="Ledger" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="326.02149999999995,249.60000000000002 326.02149999999995,265.6 280.4935833333333,265.6 280.4935833333333,277.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="Capture" data-label="Live public book and HSKSwap quotes" data-shape="rectangle">
+  <rect x="18" y="18" width="266.47299999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="151.23649999999998" y="36.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Live public book and HSKSwap quotes</text>
+</g>
+<g class="node" data-id="Paper" data-label="Bounded PAPER session" data-shape="rectangle">
+  <rect x="55.420500000000004" y="82.9" width="191.63199999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="151.23649999999998" y="101.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Bounded PAPER session</text>
+</g>
+<g class="node" data-id="Archive" data-label="Sealed recording and manifest" data-shape="rectangle">
+  <rect x="101.97425" y="147.8" width="219.04899999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="211.49874999999997" y="166.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Sealed recording and manifest</text>
+</g>
+<g class="node" data-id="Replay" data-label="REPLAY with independent paper accounts" data-shape="rectangle">
+  <rect x="181.29949999999997" y="212.70000000000002" width="289.44399999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="326.02149999999995" y="231.15000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">REPLAY with independent paper accounts</text>
+</g>
+<g class="node" data-id="Fixture" data-label="Synthetic hedge scenarios" data-shape="rectangle">
+  <rect x="341.02324999999996" y="147.8" width="199.04199999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="440.5442499999999" y="166.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Synthetic hedge scenarios</text>
+</g>
+<g class="node" data-id="Ledger" data-label="Settings, plans, fills and balances" data-shape="rectangle">
+  <rect x="125.07491666666664" y="277.6" width="233.128" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="241.63891666666663" y="296.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Settings, plans, fills and balances</text>
+</g>
+</svg>

@@ -1,46 +1,54 @@
-## HSK session modes
+## Choose the evidence you want
 
-This guide describes the HSK / USDT workspace. For market-replay, hedge-lab and other ETH or BTC sessions, use the [ETH and BTC trading guide](/docs/dex-first-trading).
+The **Market session** picker lists ETH/BTC runs separately from earlier HSK sessions. Read the sidebar's **Market data** and **Execution** labels together. Data provenance and order execution answer different questions.
 
-## Choose your data source
-
-The session badge tells you what produced the quotes. Fills, balances, and P&L in the workspace and dashboard come from the paper engine in every mode.
-
-| Mode | Data source | What the ledger shows |
+| Run or action | Source | What you can establish |
 | --- | --- | --- |
-| Synthetic demo | Built-in synthetic quotes | A repeatable example of signals, fills, and rejections |
-| Replay | Historical observations from a JSONL export | A fresh run of the paper engine over the file |
-| Paper trading | Public HSKSwap and Gate quotes collected as they arrive | New observations, signals, and simulated fills |
+| [market-replay](/runs/market-replay) | Recorded public HSKSwap and HashKey Global observations | Inspect the same block, book and simulated outcome again. |
+| [hedge-lab](/runs/hedge-lab) | Synthetic market path with injected faults | Exercise learned choices, partial hedges, adverse moves and uncertain outcomes. |
+| [seoul-live-1202](/dashboard?run=seoul-live-1202) | A 60-second public-feed session collected on Railway on December 2, 2026 | Examine decisions made during collection. Its saved results remain available after collection ends. |
+| **Check live market** | A read-only request to both venues | See a current paired quote, or the timestamp and reason for an unavailable quote. The service caches each asset's result for 30 seconds. |
 
-The collector compares WHSK / USDT on HSKSwap and HSK / USDT on Gate at the same trade size. The paper engine assumes that both legs of each paired trade fill in full. It keeps independent balances for every combination of threshold and cost model.
+```mermaid
+flowchart TD
+    accTitle: Where each type of run gets its market observations
+    accDescr: A public-feed run writes a ledger and recording. The recording or a synthetic scenario feeds a replay with its own comparison accounts.
+    Capture["Live public book and HSKSwap quotes"] --> Paper["Bounded PAPER session"]
+    Paper --> Archive["Sealed recording and manifest"]
+    Archive --> Replay["REPLAY with independent paper accounts"]
+    Fixture["Synthetic hedge scenarios"] --> Replay
+    Paper --> Ledger["Settings, plans, fills and balances"]
+    Replay --> Ledger
+```
 
-## Collect public market data
+## Replay and compare
 
-Keep FastAPI and Next.js running and start a collector in a separate terminal.
+Start with a completed run. Confirm a new setting in Workspace and select **Replay with settings**. The new replay uses the stored input and starts fresh comparison accounts. Compare it with the source in the picker. A matched cached replay can be reopened. The original run's recorded decisions keep their original settings versions.
+
+The bundled market JSONL has 14 observations and an accompanying SHA-256 manifest. With the checkout available, use the runner to verify the recording and create a named replay.
+
+```sh
+uv run --locked python -m flowshield.v3_runner replay --session recorded-review --file config/v3-demo.jsonl
+```
+
+## Collect a fresh window
+
+Start the API and web server as described in Quickstart. From the same checkout and against the same database, run the collector in a third terminal.
+
+```sh
+uv run --locked python -m flowshield.v3_runner paper --session stage-live --seconds 60 --interval 5
+```
+
+Open the local Workspace at `/runs/stage-live` during collection. Reusing the same session ID resumes its original deadline or returns the completed run. A new session ID starts separate accounts. A short window can end with zero fills or a hedge still pending when market observations stop.
+
+## Inspect the earlier WHSK experiment
+
+The legacy [HSK dashboard](/dashboard?session=demo) uses WHSK/USDT on HSKSwap and HSK/USDT on Gate. It compares four entry thresholds under two cost models and assumes full paired fills. Its collector and observation export have separate commands.
 
 ```sh
 uv run --locked flowshield paper --session hsk-paper --seconds 75
-```
-
-Open the session from the workspace picker or visit `/sessions/hsk-paper` on the Next.js origin. Leave off `--seconds` to run for the configured duration, which defaults to 3,600 seconds. Use a new session name for each new run.
-
-A session can finish with zero fills. Open the dashboard ledger or ask why a trade was rejected to see whether input quality, costs, or risk limits kept a signal from producing a fill.
-
-### Resume an interrupted session
-
-Resume before the original deadline to keep its saved balances, ledger, and configuration history. Pending signals expire on resume, so new fills still need current evidence.
-
-```sh
-uv run --locked flowshield paper --session hsk-paper --resume
-```
-
-## Replay a recorded session
-
-Export observations as JSONL and replay them under a new session name. The file includes the starting configuration and any later configuration changes needed by the replay.
-
-```sh
 uv run --locked flowshield export hsk-paper --observations > data/hsk-paper.jsonl
 uv run --locked flowshield replay --session hsk-replay --file data/hsk-paper.jsonl
 ```
 
-Open `/sessions/hsk-replay` to inspect the new ledger. The replay's observation source stays visible in the session badge. See [Dashboard and evidence](/docs/dashboard-evidence) for the full JSON export.
+Use `flowshield paper --session hsk-paper --resume` to resume an interrupted legacy session before its original deadline. [Quickstart](/docs/quickstart)

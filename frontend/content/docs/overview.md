@@ -1,23 +1,28 @@
-## Start here
+## Follow one trade
 
-[ETH and BTC trading runs](/docs/dex-first-trading) covers the DEX-first HSKSwap and HashKey Global workspace. Follow an opportunity to a rechecked quote, inspect the hedge and compare the result across three paper strategies.
+FlowShield watches HSKSwap and HashKey Global for a price difference large enough to cover both legs of a trade. A paper account holds cash and the base asset at each venue. When the agent finds an eligible entry, it rechecks both prices, executes the DEX leg in the simulator and hedges the resulting inventory against a later exchange book.
 
-[Quickstart](/docs/quickstart) gets the workspace and dashboard running against the built-in demo. Ask why a trade was rejected, then use the event and observation links to trace the answer back to a recorded quote.
+In the bundled market recording the zero-delay AI account sold **0.00083 BTC on HSKSwap** and hedged it on Global. Its expected net was **+0.475930 USDT**. After the hedge the account settled **+0.425943 USDT**, with zero residual BTC. The ETH AI account completed zero pairs in the same recording. Both results are inspectable. [Open the recorded ledger](/dashboard?run=market-replay&view=ledger)
 
-[Session modes](/docs/session-modes) explains how to switch from synthetic data to public market observations or replay an earlier export.
+![FlowShield dashboard showing the recorded ETH and BTC markets, source timestamps and HSKSwap quotes](/docs-media/market-overview.png)
 
-## Use the workspace
+1. Open **Decision ledger**, choose **AI ladder** and **0 s**, and select the BTC plan starting with `ccf3267`.
+2. Expand **Candidate selection** and **Fresh quote recheck**. The recheck used HashKey block 30,929,504.
+3. Read the plan timeline to see when the paper DEX fill occurred and which exchange book supported the hedge. [48-second captioned walkthrough](/trading-demo.mp4)
 
-Use [Chat and risk controls](/docs/chat-controls) to look up paper positions, compare strategies, or change the position size, trade cooldown, loss budget, and target asset. Each settings change requires confirmation.
+## Try the agent
 
-The [Dashboard and evidence](/docs/dashboard-evidence) guide explains the HSK / USDT session's four strategy thresholds, two cost models, source evidence, and session export.
+| Question | Where to look |
+| --- | --- |
+| What would the two venues quote now? | Choose **Check live market** under either asset in [Overview](/dashboard?run=market-replay). |
+| How much inventory and P&L does the agent have? | Type `Show BTC positions and P&L` in [Workspace](/runs/market-replay). |
+| What happens after only part of a hedge fills? | Open a plan in the [synthetic hedge lab](/dashboard?run=hedge-lab&view=ledger). |
+| How would a smaller position affect the outcome? | Confirm a 25 USDT size cap, then replay the same input. [Chat and risk controls](/docs/chat-controls) |
 
-## Deploy and verify
+## Start locally
 
-[Deployment and security](/docs/deployment-security) covers the Next.js frontend, FastAPI backend, persistent ledger, and hosted demo configuration.
+Seed the recording and the synthetic lab to review both without venue credentials. To observe a new market window, run a bounded public-data collector alongside the API. [Quickstart](/docs/quickstart)
 
-The [DEX execution boundary](/docs/execution-boundary) guide explains which actions are simulated, which checks are read-only, and what can be verified on loopback Anvil.
+## Hackathon track
 
-## Hackathon Track
-
-[Hackathon Track 1](/docs/hackathon-track) maps the AI Agent Trading requirements to the current FlowShield demo, evidence, and remaining mainnet work.
+The public workspace uses paper orders. The private operator runner can sign a bounded swap and reconcile a Global hedge. The available evidence includes mainnet market reads, local chain tests and exchange-response tests. A funded mainnet swap and authenticated hedge are pending submission evidence. [Track 1 review](/docs/hackathon-track)

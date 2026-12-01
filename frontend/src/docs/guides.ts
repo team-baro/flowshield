@@ -13,46 +13,46 @@ interface GuideInfo {
 export const guides: readonly GuideInfo[] = [
   {
     slug: "overview", label: "Overview", title: "FlowShield documentation",
-    description: "Run paper trading sessions, configure the agent in chat, and trace its decisions to market evidence.",
+    description: "Follow one recorded BTC trade from its HSKSwap quote to the hedge and settled paper result.",
+  },
+  {
+    slug: "hackathon-track", label: "Hackathon Track 1", title: "Hackathon Track 1",
+    description: "Review Track 1 in three minutes using a recorded BTC trade, an ETH stop-loss and a confirmed size change.",
+    group: "Getting started",
   },
   {
     slug: "quickstart", label: "Quickstart", title: "Quickstart",
-    description: "Start FlowShield locally and follow a trade decision from the workspace to its observation.",
+    description: "Try the hosted recording, seed both local demos and collect a fresh market window.",
     group: "Getting started",
   },
   {
     slug: "dex-first-trading", label: "ETH and BTC runs", title: "ETH and BTC trading runs",
-    description: "Read market evidence, compare DEX-first trading policies and inspect outstanding hedges.",
+    description: "Price both directions, check costs and compare the AI selector with two independent controls.",
     group: "Using FlowShield",
   },
   {
     slug: "session-modes", label: "Session modes", title: "Session modes",
-    description: "Choose between synthetic data, recorded observations, and public-market paper trading.",
+    description: "Choose a market source and see how a bounded paper run becomes a replay.",
     group: "Getting started",
   },
   {
     slug: "chat-controls", label: "Chat and risk controls", title: "Chat and risk controls",
-    description: "Ask why the agent acted and apply changes to paper settings through a confirmation.",
+    description: "Read venue inventory and settled P&L, then confirm and replay a change to the agent's limits.",
     group: "Using FlowShield",
   },
   {
     slug: "dashboard-evidence", label: "Dashboard and evidence", title: "Dashboard and evidence",
-    description: "Compare strategies, inspect source quotes, and export a session for review.",
+    description: "Inspect a source block, compare paper accounts and follow open exposure to the decision ledger.",
     group: "Using FlowShield",
   },
   {
     slug: "execution-boundary", label: "DEX execution", title: "DEX execution boundary",
-    description: "Understand what the workspace simulates and what the guarded executor can verify.",
+    description: "Trace the private operator path and see which mainnet, local-chain and exchange artifacts are available.",
     group: "Shipping and verification",
   },
   {
     slug: "deployment-security", label: "Deployment and security", title: "Deployment and security",
-    description: "Run a local production build or configure the public demo and its backend gateway.",
-    group: "Shipping and verification",
-  },
-  {
-    slug: "hackathon-track", label: "Hackathon Track 1", title: "Hackathon Track 1",
-    description: "Map the AI Agent Trading track to the demo, code, and evidence available for review.",
+    description: "Configure the gateway, run the bounded worker and keep the ledger and market recordings together.",
     group: "Shipping and verification",
   },
 ];
