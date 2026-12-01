@@ -1,59 +1,97 @@
 # FlowShield
 
-FlowShield is a conversational trading agent for the HashKey Chain Seoul hackathon. It prices ETH/USDT and BTC/USDT on HSKSwap against executable depth on HashKey Global, checks the edge after costs, and journals both legs of each paper trade. The workspace, dashboard and strategy comparison read the same ledger. [Public workspace](https://flowshield-three.vercel.app) and [judging walkthrough](docs/v0.3-demo.md)
+FlowShield is a conversational, inventory-based trading agent for **HashKey Chain Seoul, Track 1 — AI Agent Trading**. It watches ETH and BTC on HSKSwap and HashKey Global, prices both legs at the same quantity, and decides whether the spread survives fees, slippage and gas. Ask about a position, inspect the decision behind it, or change a risk limit and replay the same market window.
 
-## Run locally
+**[Open the workspace](https://flowshield-three.vercel.app/)  |  [Watch the 48-second demo](https://flowshield-three.vercel.app/trading-demo.mp4)  |  [Read the interactive guide](https://flowshield-three.vercel.app/docs/dex-first-trading)**
 
-From the repository root, install Python 3.12, uv and Node.js 20.9 or later. Seed the checksummed market recording and the synthetic hedge lab, then start FastAPI.
+The public app uses real market feeds and paper execution. It opens without a login or wallet. The screen below shows a recorded BTC position and a proposed change to the order cap. The user can review the change before it takes effect.
+
+[![FlowShield workspace answering a BTC inventory question and asking the user to confirm a 25 USDT position cap](frontend/public/docs-media/workspace.png)](https://flowshield-three.vercel.app/runs/market-replay)
+
+## Three minutes with the agent
+
+| Time | Action | What to look for |
+| --- | --- | --- |
+| 0:00–0:45 | Open **Overview** and select **Check live market** for BTC or ETH. [Market dashboard](https://flowshield-three.vercel.app/dashboard?run=market-replay) | The live panel shows buy and sell totals on both venues for one quantity, the book time and a HashKey Chain block link. If a feed is stale, the panel shows the reason. The recording stays available. |
+| 0:45–1:45 | Open **Decision ledger** and select **BTC / ccf3267**. [Recorded ledger](https://flowshield-three.vercel.app/dashboard?run=market-replay&view=ledger) | Follow the AI-selected 50 USDT candidate from its initial quote through the block recheck, simulated DEX sale and CEX buy. Compare expected net with settled P&L. |
+| 1:45–3:00 | Open the **hedge lab**. Ask `Set position size to 25 USDT`, select **Confirm change**, then **Replay with settings**. [Hedge lab workspace](https://flowshield-three.vercel.app/runs/hedge-lab) | The settings version advances. The replay applies the new cap to the same inputs. The lab uses synthetic shocks so reviewers can also inspect partial hedges, stops and unknown outcomes. |
+
+Other supported requests include `Show BTC positions and P&L`, `Set trade cooldown to 20 seconds`, `Set risk appetite to 0.5 USDT` and `Target ETH only`. Chat history is private to the browser visitor within the run. Confirmed paper settings are shared by participants in that run. [Chat guide](https://flowshield-three.vercel.app/docs/chat-controls)
+
+## One decision, down to the cash flows
+
+In the bundled mainnet recording, the **BTC AI ladder, zero added hedge delay**, selected a DEX sale of **0.00083 BTC**. It checked the trade again at block **30,929,504**. In the paper ledger, the DEX leg received **50.151566 USDT** and the CEX hedge spent **49.715622 USDT**, including its fee. After **0.010000 USDT** of modeled gas, the pair settled at **+0.425943 USDT**. The 0.05 USDT planning reserve is reported separately. [Full plan and chronological events](https://flowshield-three.vercel.app/api/v3/sessions/market-replay/plans/ccf3267a8a2e89a2c358cff768c1b80a) and [recheck block on HashKey Chain](https://hsk.blockscout.com/block/0xee7aa894661198f59b86e0e4127a72343b67799424de65915643829e70327778)
+
+The fixed-100 control illustrates why the two assets behaved differently. Across the recorded window, the BTC sell-on-DEX edge cleared the 30 bps floor at every valid observation. ETH stayed below it, and two ETH reads were rejected as stale. Seven qualifying BTC quotes still yielded only **one** completed pair in that control. Inventory, rechecks and the consumed pool state constrain entries.
+
+![Net executable edge for selling on HSKSwap in the fixed-100 control. BTC observations range from about 92 to 95 bps. ETH ranges from about 23 to 28 bps, below the 30 bps floor, with two stale observations.](frontend/public/docs-media/recorded-edges.png)
+
+At zero added delay the independent BTC accounts settled at +0.425943 USDT for the AI ladder, +0.525930 for the highest-edge ladder, and +0.966715 for fixed-100. Each started with its own inventory. This window provides a reproducible comparison. Establishing a sustained return or a model advantage requires additional out-of-sample runs. [Strategy comparison](https://flowshield-three.vercel.app/dashboard?run=market-replay&view=strategies) and [figure source](docs/figures/recorded_edges.py)
+
+## How the agent trades
+
+```mermaid
+flowchart TD
+    A["HSKSwap on chain 177<br/>Block-pinned quotes"] --> C["Price identical base quantities<br/>at the 25 / 50 / 100 USDT ladder"]
+    B["HashKey Global spot<br/>Timestamped WebSocket depth"] --> C
+    C --> D{"Fresh data, inventory<br/>and at least 30 bps after costs?"}
+    D -->|No| W["Record WAIT and the reason"]
+    D -->|Yes| E["Selector returns an eligible ID or WAIT"]
+    E -->|Candidate| F{"Recheck quantity, risk settings,<br/>new book and new block"}
+    E -->|WAIT| W
+    F -->|Fails| W
+    F -->|Passes| G["Paper DEX fill"]
+    G --> H["Hedge the filled base quantity<br/>using a later CEX book"]
+    H -->|Complete| I["Settle cash flows and P&L"]
+    H -->|Partial or unknown| J["Track residual exposure<br/>and apply stop or pause rules"]
+```
+
+The built-in selector learns the historical difference between rechecked and settled outcomes from earlier baseline trades for each asset and direction. On a cold start it can wait. The deterministic risk engine owns quantities, inventory checks and execution limits. The ledger keeps the selected candidate and its later recheck together. [Engine](flowshield/v3_engine.py) and [selector](flowshield/v3_selector.py)
+
+The public deployment runs a TypeScript Next.js frontend on Vercel and FastAPI on Railway. One persistent SQLite WAL volume supports a single application instance. The private operator CLI uses a separate journal and signer. Mainnet executor deployment, a funded swap receipt and an authenticated Global hedge fill are pending. The Solidity and signing paths have been exercised on local Anvil. [Operator guide](docs/operator-guide.md), [private execution guide](docs/v0.3-live.md) and [acceptance review](docs/spec-coverage.md)
+
+## Run the demo locally
+
+Install Python 3.12, uv and Node.js 20.9 or later. From the repository root, start the API in one terminal.
 
 ```sh
 uv sync --locked
-npm --prefix frontend ci
 uv run python -m flowshield.v3_runner seed
 uv run flowshield serve
 ```
 
-Start Next.js in a second terminal.
+Start the web app in a second terminal.
 
 ```sh
+npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open the [workspace](http://127.0.0.1:3000/runs/market-replay) or [dashboard](http://127.0.0.1:3000/dashboard?run=market-replay). Send `Show ETH positions and P&L`. In the sidebar choose `hedge-lab` to explore simulated fills, loss-triggered exits and recovery. The [Docs](http://127.0.0.1:3000/docs) are served from [Markdown source](frontend/content/docs). For a fresh 60-second run, keep both servers open and use a third terminal:
+Open the [local workspace](http://127.0.0.1:3000/). Seeding creates the recorded market run and the synthetic hedge lab. To collect fresh public quotes and observe the agent while it runs, start a 60-second paper session in another terminal and open its dashboard. [Local live-demo dashboard](http://127.0.0.1:3000/dashboard?run=live-demo)
 
 ```sh
 uv run python -m flowshield.v3_runner paper --session live-demo --seconds 60 --interval 5
 ```
 
-Open [live-demo](http://127.0.0.1:3000/runs/live-demo) during collection. A repeated session ID resumes its original deadline or returns the completed run. Choose a new ID to collect another window. The original WHSK/Gate workflow is available at `/sessions/demo` after running `uv run flowshield replay --session demo`.
+Use a new session ID for a new window. Reusing the ID of a completed run returns its existing ledger. A completed collection window can contain unsettled trades. Check the open position and residual before reading settled P&L. [Session modes](https://flowshield-three.vercel.app/docs/session-modes)
 
-For a local production build use `npm --prefix frontend run build` and `FLOWSHIELD_LOCAL_MODE=1 npm --prefix frontend run start`. To select another API port, set `FLOWSHIELD_API_ORIGIN=http://127.0.0.1:8780` on Next.js and use `uv run flowshield serve --port 8780`.
+### Verify the build and replay
 
-Next.js on Vercel forwards allowlisted API requests to FastAPI on Railway. Server-side credentials stay on the servers. A single Railway volume holds the SQLite WAL ledger, settings, conversations, model training state and market recordings. Public replays run from sealed inputs and the local selector. Only operator-started paper sessions can use a configured external candidate selector. [Deployment and environment settings](docs/operator-guide.md)
-
-## Legacy WHSK/Gate sessions
+Install Foundry, including Forge and Anvil, for the contract and local signing checks.
 
 ```sh
-uv run flowshield paper --session hsk-demo
-uv run flowshield export hsk-demo > data/hsk-demo.json
-uv run flowshield export hsk-demo --observations > data/hsk-demo.jsonl
-uv run flowshield replay --session hsk-replay --file data/hsk-demo.jsonl
-```
-
-A session collects data for 3,600 seconds by default. Add `--seconds 75` to a new session for a quick check. Keep the dashboard server running in another terminal to follow observations as they arrive. Use `paper --session hsk-demo --resume` before the original deadline to resume an interrupted session with its saved balances and ledger. Pending signals expire on resume.
-
-The collector verifies pool and asset identity, pins both exact-size DEX quotes to the same block and walks the Gate order book for the same amount. The paper engine assumes both legs fill in full. Exports identify live market inputs, replayed observations and synthetic data. [HSK token contracts](https://docs.hskchain.net/docs/Build-on-HashKey-Chain/Token-Contracts) [Verified HSKSwap router](https://hsk.blockscout.com/address/0x2c16f75b95Cf1390c328aB70e2CEE7f4b80bD8F3?tab=contract) [Gate API](https://www.gate.com/docs/developers/apiv4/)
-
-## Verify DEX execution
-
-```sh
+uv run --locked pytest -q
 forge test
-uv run pytest -q
-uv run python -m flowshield.dex_execution status
+npm --prefix frontend run build
+npm --prefix frontend run typecheck
 ```
 
-With Foundry and Anvil installed, `uv run pytest -q tests/test_dex_execution.py` deploys the FlowShield contract on a local test chain and exercises preflight, entry, receipt confirmation, stop-loss exit and position reconciliation. It uses mock tokens, a mock router and test quotes.
+The recording and its digest are checked in. Rebuild the chart with `uv run docs/figures/recorded_edges.py`. To run the legacy WHSK/Gate experiment, seed it with `uv run flowshield replay --session demo` and open [the legacy workspace](http://127.0.0.1:3000/sessions/demo). [Recording manifest](config/v3-demo.jsonl.manifest.json)
 
-The DEX CLI's `cycle` and `reconcile` commands read observation files and a verified contract configuration. The default RPC path performs read-only checks and simulations. `--local-submit` is available on loopback Anvil chain ID 31337. The separate DEX journal updates positions from confirmed receipts. It records gas separately from quote P&L.
+## Documentation
 
-The [private operator CLI](docs/v0.3-live.md) accepts a verified per-asset mainnet deployment and a dedicated signer. Mainnet deployment and funded fill evidence are pending. [Hackathon requirements](https://dorahacks.io/hackathon/hskchainseoul/detail)
+| For | Start here |
+| --- | --- |
+| Judges | [Demo walkthrough](docs/v0.3-demo.md), [Track 1 evidence](https://flowshield-three.vercel.app/docs/hackathon-track), [requirements and remaining gaps](docs/spec-coverage.md) |
+| Developers | [Architecture and implementation plan](docs/v0.3-hackathon-plan.md), [original WHSK/Gate design](docs/development-plan.md), [web guide sources](frontend/content/docs) |
+| Operators | [Deployment, persistence and recovery](docs/operator-guide.md), [funded execution prerequisites](docs/v0.3-live.md) |
