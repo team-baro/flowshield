@@ -21,6 +21,14 @@ function destination(id: string, modern: boolean, dashboard: boolean) {
   return (modern ? "/runs/" : "/sessions/") + value;
 }
 
+export function preferredRun(items: RunInfo[]) {
+  const selected =
+    items.find((item) => item.source === "live" && item.status === "RUNNING") ??
+    items.find((item) => item.id === "market-replay") ??
+    items[0];
+  return parseSessionId(selected?.id);
+}
+
 export function PreferRun({ children, dashboard = false }: { children: ReactNode; dashboard?: boolean }) {
   const router = useRouter();
   const [legacy, setLegacy] = useState(false);
@@ -29,11 +37,7 @@ export function PreferRun({ children, dashboard = false }: { children: ReactNode
     fetchJson<{ items: RunInfo[] }>("/api/v3/sessions", { signal: request.signal })
       .then(({ items }) => {
         if (request.signal.aborted) return;
-        const selected =
-          items.find((item) => item.source === "live" && item.status === "RUNNING") ??
-          items.find((item) => item.id === "market-replay") ??
-          items[0];
-        const id = parseSessionId(selected?.id);
+        const id = preferredRun(items);
         if (id) router.replace(destination(id, true, dashboard));
         else setLegacy(true);
       })
@@ -63,7 +67,9 @@ export function MarketPicker({
   const router = useRouter();
   const [runs, setRuns] = useState<RunInfo[]>([]);
   const [legacy, setLegacy] = useState<{ id: string }[]>([]);
+  const [opened, setOpened] = useState(false);
   useEffect(() => {
+    if (!opened) return;
     const request = new AbortController();
     const options = { signal: request.signal };
     fetchJson<{ items: RunInfo[] }>("/api/v3/sessions", options)
@@ -73,13 +79,14 @@ export function MarketPicker({
       .then((data) => setLegacy(data.items))
       .catch(() => {});
     return () => request.abort();
-  }, []);
+  }, [opened]);
   const value = (modern ? "run/" : "legacy/") + (id ?? "");
   return (
     <div className="grid min-w-0 gap-2">
       <span className="text-xs font-medium text-muted-foreground">Market session</span>
       <Select
         value={value}
+        onOpenChange={setOpened}
         onValueChange={(next) => {
           const [kind, selected] = next.split("/");
           if (parseSessionId(selected)) router.push(destination(selected, kind === "run", dashboard));

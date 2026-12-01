@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { fetchJson } from "@/types";
 import { useReplyReveal } from "@/use-reply-reveal";
-import { label, runApi, sendJson, type Run, type RunMessage } from "./types";
+import { label, runApi, sendJson, type RunMessage } from "./types";
 
 const prompts = [
   { title: "Positions and P&L", text: "Show positions and P&L", icon: Wallet },
@@ -28,8 +28,14 @@ function Reply({ text, animate }: { text: string; animate: boolean }) {
   );
 }
 
-export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
-  const path = runApi(run.id);
+export function RunChat({ id, version, sessionError, refresh, onInteract }: {
+  id?: string;
+  version?: number;
+  sessionError: string;
+  refresh: () => void;
+  onInteract: () => void;
+}) {
+  const path = id ? runApi(id) : undefined;
   const [messages, setMessages] = useState<RunMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState("");
@@ -38,9 +44,11 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
   const [pendingText, setPendingText] = useState("");
   const [animated, setAnimated] = useState(-1);
   const lock = useRef(false);
+  const queued = useRef<string | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const read = useCallback(
     async (signal?: AbortSignal) => {
+      if (!path) return;
       setStatus("loading");
       try {
         const result = await fetchJson<{ messages: RunMessage[] }>(path + "/chat", { signal });
@@ -66,10 +74,8 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight;
   }, [messages, pending]);
 
-  async function submit(text: string, proposal?: string) {
-    const trimmed = text.trim();
-    if (lock.current || status !== "ready" || (!trimmed && !proposal)) return;
-    lock.current = true;
+  const send = useCallback(async (trimmed: string, proposal?: string) => {
+    if (!path) return;
     setPending(proposal ? "Applying settings" : "Reading the run ledger");
     setPendingText(proposal ? "" : trimmed);
     setError("");
@@ -87,18 +93,48 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
         ),
         ...next,
       ]);
-      if (!proposal) setDraft("");
       if (proposal) refresh();
     } catch (cause) {
+      if (!proposal) setDraft((current) => current || trimmed);
       setError(cause instanceof Error ? cause.message : "The request could not be completed.");
     } finally {
       lock.current = false;
       setPending("");
       setPendingText("");
     }
+  }, [path, messages.length, refresh]);
+
+  useEffect(() => {
+    const text = queued.current;
+    if (text === null) return;
+    if (status === "failed" || sessionError) {
+      queued.current = null;
+      lock.current = false;
+      setPending("");
+      setPendingText("");
+      setDraft((current) => current || text);
+    } else if (path && status === "ready") {
+      queued.current = null;
+      void send(text);
+    }
+  }, [path, status, sessionError, send]);
+
+  const disabled = Boolean(pending) || status === "failed" || Boolean(sessionError);
+  function submit(text: string, proposal?: string) {
+    const trimmed = text.trim();
+    if (lock.current || disabled || (!trimmed && !proposal)) return;
+    onInteract();
+    lock.current = true;
+    if (!proposal) setDraft("");
+    if (!path || status !== "ready") {
+      queued.current = trimmed;
+      setPendingText(trimmed);
+      setPending("Opening conversation");
+      return;
+    }
+    void send(trimmed, proposal);
   }
-  const empty = status === "ready" && !messages.length && !pending && !error;
-  const disabled = Boolean(pending) || status !== "ready";
+  const empty = !messages.length && !pending && !error;
   return (
     <main id="conversation" className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
       {!empty && (
@@ -120,12 +156,12 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
                   <div>
                     <p className="mb-1.5 text-sm font-semibold">FlowShield</p>
                     <Reply text={message.text} animate={index === animated} />
-                    {/^Event [1-9][0-9]*\b/.test(message.text) && (
+                    {id && /^Event [1-9][0-9]*\b/.test(message.text) && (
                       <Button asChild size="sm" variant="outline" className="mt-2">
                         <Link
                           href={
                             "/dashboard?run=" +
-                            encodeURIComponent(run.id) +
+                            encodeURIComponent(id) +
                             "&view=ledger&event=" +
                             message.text.split(" ")[1]
                           }
@@ -148,10 +184,10 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
                         <Button
                           size="sm"
                           className="w-fit"
-                          disabled={disabled || run.version !== message.proposal.version}
+                          disabled={disabled || version !== message.proposal.version}
                           onClick={() => void submit("", message.proposal!.id)}
                         >
-                          {run.version === message.proposal.version
+                          {version === undefined ? "Checking settings version" : version === message.proposal.version
                             ? "Confirm change"
                             : "Previous settings version"}
                         </Button>
@@ -210,7 +246,10 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
             aria-label="Message FlowShield"
             placeholder="Message FlowShield"
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              onInteract();
+              setDraft(event.target.value);
+            }}
             onKeyDown={(event) => {
               if (
                 event.key === "Enter" &&
@@ -222,6 +261,7 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
                 void submit(draft);
               }
             }}
+            readOnly={Boolean(pending)}
             className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-lg border-0 px-2.5 py-2 text-base leading-6 shadow-none focus-visible:ring-0 md:text-base"
           />
           <Button
@@ -246,6 +286,7 @@ export function RunChat({ run, refresh }: { run: Run; refresh: () => void }) {
                 variant="outline"
                 size="sm"
                 className="fs-interactive h-8 rounded-full px-2.5 text-xs shadow-none"
+                disabled={disabled}
                 onClick={() => void submit(text)}
               >
                 <Icon className="size-3.5 text-muted-foreground" />

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,11 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SiteNav } from "@/site-nav";
-import { fetchJson, parseSessionId } from "@/types";
-import { MarketPicker } from "./run-directory";
+import { ApiError, fetchJson, parseSessionId } from "@/types";
+import { MarketPicker, preferredRun } from "./run-directory";
 import { RunChat } from "./run-chat";
 import { RunEvidence, type Section } from "./run-evidence";
-import { label, runApi, sendJson, type Run } from "./types";
+import { label, runApi, sendJson, type Run, type RunInfo } from "./types";
+
+const LegacyWorkspace = dynamic(() => import("@/trading-workspace").then((module) => module.TradingWorkspace));
 
 const sections = [
   { id: "overview", title: "Overview", icon: LayoutGrid },
@@ -22,12 +25,12 @@ const sections = [
 ] as const;
 
 export function RunView({
-  id,
+  id: requestedId,
   view,
   section = "overview",
   initialEvent,
 }: {
-  id: string;
+  id?: string;
   view: "chat" | "dashboard";
   section?: Section;
   initialEvent?: number;
@@ -41,17 +44,46 @@ export function RunView({
   const [replaying, setReplaying] = useState(false);
   const [replayError, setReplayError] = useState("");
   const replayLock = useRef(false);
+  const chatInteracted = useRef(false);
+  const [legacy, setLegacy] = useState(false);
   const refresh = useCallback(() => setRetry((i) => i + 1), []);
-  const path = runApi(id);
-  const dashboardHref = "/dashboard?run=" + encodeURIComponent(id);
+  const [selectedId, setSelectedId] = useState<string>();
+  const id = requestedId ?? selectedId;
+  const path = id ? runApi(id) : undefined;
+  const dashboardHref = id ? "/dashboard?run=" + encodeURIComponent(id) : "/dashboard";
+  const sectionHref = (key: Section) => dashboardHref + (id ? "&" : "?") + "view=" + key;
+  useEffect(() => {
+    if (id) return;
+    const request = new AbortController();
+    fetchJson<{ items: RunInfo[] }>("/api/v3/sessions", { signal: request.signal })
+      .then(({ items }) => {
+        if (request.signal.aborted) return;
+        const next = preferredRun(items);
+        if (!next) {
+          if (!chatInteracted.current) setLegacy(true);
+          else setError("No ETH or BTC session is available yet.");
+          return;
+        }
+        setSelectedId(next);
+        setError("");
+      })
+      .catch((cause) => {
+        if (request.signal.aborted) return;
+        if (cause instanceof ApiError && cause.status === 404 && !chatInteracted.current) setLegacy(true);
+        else setError(cause instanceof Error ? cause.message : "Market session unavailable.");
+      });
+    return () => request.abort();
+  }, [id, retry]);
 
   useEffect(() => {
+    if (!path) return;
+    const sessionPath = path;
     const request = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function read() {
       let poll = true;
       try {
-        const next = await fetchJson<Run>(path, { signal: request.signal });
+        const next = await fetchJson<Run>(sessionPath, { signal: request.signal });
         if (request.signal.aborted) return;
         setRun(next);
         setError("");
@@ -70,7 +102,7 @@ export function RunView({
   }, [path, retry]);
 
   async function replay() {
-    if (replayLock.current) return;
+    if (!path || replayLock.current) return;
     replayLock.current = true;
     setReplaying(true);
     setReplayError("");
@@ -87,6 +119,8 @@ export function RunView({
     }
   }
 
+  if (legacy) return <LegacyWorkspace />;
+
   const menu = (
     <div className="flex h-full min-h-0 flex-col">
       <div className="grid flex-1 content-start gap-1 overflow-y-auto px-3 py-4">
@@ -97,7 +131,7 @@ export function RunView({
             <Button asChild key={key} size="sm" variant={active ? "secondary" : "ghost"} className="justify-start">
               <Link
                 aria-current={active ? "page" : undefined}
-                href={dashboardHref + "&view=" + key}
+                href={sectionHref(key)}
                 onClick={() => setSheet(false)}
               >
                 <Icon />
@@ -107,7 +141,7 @@ export function RunView({
           );
         })}
         <Button variant="ghost" size="sm" className="justify-start" asChild>
-          <Link href={"/docs/dex-first-trading?run=" + encodeURIComponent(id)}>
+          <Link href={"/docs/dex-first-trading" + (id ? "?run=" + encodeURIComponent(id) : "")}>
             <BookOpen />
             Run guide
           </Link>
@@ -145,7 +179,7 @@ export function RunView({
       <SiteNav
         current={view}
         run={id}
-        currentHref={view === "dashboard" ? dashboardHref + "&view=" + section : undefined}
+        currentHref={view === "dashboard" ? sectionHref(section) : undefined}
         leading={
           <>
             <Button
@@ -205,17 +239,25 @@ export function RunView({
               <Button size="sm" variant="outline" onClick={refresh}>
                 Retry
               </Button>
+              {!id && <Button size="sm" variant="link" asChild><Link href="/?legacy=1">Open HSK workspace</Link></Button>}
             </div>
           )}
-          {!run ? (
+          {view === "chat" ? (
+            <RunChat
+              key={requestedId ?? "home"}
+              id={id}
+              version={run?.version}
+              sessionError={id ? "" : error}
+              refresh={refresh}
+              onInteract={() => { chatInteracted.current = true; }}
+            />
+          ) : !run ? (
             !error && (
               <div role="status" aria-label="Opening market session" className="m-auto w-full max-w-2xl px-4">
                 <Skeleton className="mx-auto h-8 w-48" />
                 <Skeleton className="mt-5 h-14 w-full" />
               </div>
             )
-          ) : view === "chat" ? (
-            <RunChat run={run} refresh={refresh} />
           ) : (
             <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background">
               <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-8 sm:py-9">
