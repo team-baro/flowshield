@@ -41,9 +41,12 @@ def test_exact_quote_currency_and_explicit_block(monkeypatch):
     config = Config.load(Path("config/paper-v0.2.yaml"))
     block = {"number": "0x10", "timestamp": hex(now_ms() // 1000), "hash": "0xconfirmed"}
 
+    rpc_calls = []
     def fake_rpc(calls, deadline):
+        rpc_calls.append(calls)
         if len(calls) == 1:
             return [block]
+        assert all(name == "eth_call" for name, _ in calls)
         assert all(payload[-1] == "0x10" for name, payload in calls if name == "eth_call")
         buy, sell = [payload[0]["data"] for _, payload in calls[:2]]
         types = ("address", "address", "uint256", "uint24", "uint160")
@@ -55,7 +58,7 @@ def test_exact_quote_currency_and_explicit_block(monkeypatch):
         assert buy_tokens == (config.quote_token, config.base_token, 625 * 10**18, 3000, 0)
         assert sell_tokens == (config.base_token, config.quote_token, 625 * 10**18, 3000, 0)
         return ["0x" + encode(expected_types, [number, 1, 1, 1]).hex() for number in (49_100_000, 49_000_000)
-                ] + ["0x123", "0x456", block]
+                ] + ["0x123", "0x456"]
 
     with httpx.Client() as client:
         market = Market(config, client)
@@ -67,5 +70,6 @@ def test_exact_quote_currency_and_explicit_block(monkeypatch):
             "bids": [["0.0799", "850"]], "asks": [["0.0801", "850"]]
         })
         got = market.read(config, None, time.monotonic() + 5)
+    assert rpc_calls[-1] == [("eth_getBlockByNumber", ["0x10", False])]
     assert got.error is None
     assert (got.quantity, got.dex_buy, got.dex_sell, got.cex_buy) == (D(625), D("49.1"), D(49), D("50.0625"))

@@ -14,7 +14,7 @@ import uvicorn
 from .config import Config, canonical
 from .demo import sample
 from .ledger import Conflict, Ledger
-from .market import Market, MarketError, Observation, now_ms
+from .market import Market, MarketError, Observation, historical_quality, now_ms
 
 DEFAULT_DB = Path("data/flowshield.sqlite3")
 DEFAULT_CONFIG = Path("config/paper-v0.2.yaml")
@@ -93,6 +93,9 @@ def replay(args, ledger):
             raise ValueError("Replay input is empty")
         first_payload = first.get("payload", first)
         stamp = first_payload["recorded_ms"] if mode == "replay" else first_payload.recorded_ms
+        historical = getattr(args, "quality_profile", "as-recorded") == "historical-regression"
+        if historical:
+            market = market | {"quality_profile": "historical-regression"}
         ledger.create(args.session, config, mode, stamp)
         ledger.setup_market(args.session, market | {"source": mode})
         for item in chain([first], rows):
@@ -100,7 +103,7 @@ def replay(args, ledger):
             obs = Observation.from_json(payload) if mode == "replay" else payload
             if "config" in item:
                 ledger.set_replay_config(args.session, Config.model_validate(item["config"]), obs.recorded_ms)
-            ledger.append(args.session, obs)
+            ledger.append(args.session, historical_quality(obs) if historical else obs)
             state, _ = ledger.snapshot(args.session)
             if state["status"] != "RUNNING":
                 break
@@ -136,6 +139,8 @@ def main():
     replay_command = commands.add_parser("replay", help="Replay observation JSONL or the synthetic demo")
     replay_command.add_argument("--session", default=f"replay-{uuid4().hex[:8]}")
     replay_command.add_argument("--file", type=Path)
+    replay_command.add_argument("--quality-profile", choices=("as-recorded", "historical-regression"),
+                                default="as-recorded", help="Recheck original cross-venue and block/source skew on replay")
     export = commands.add_parser("export", help="Export a session and optionally its replay JSONL")
     export.add_argument("session")
     export.add_argument("--observations", action="store_true")

@@ -1,5 +1,5 @@
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import ROUND_DOWN, Decimal, InvalidOperation, localcontext
 from email.utils import parsedate_to_datetime
@@ -46,6 +46,34 @@ class Observation:
             if data.get(name) is not None:
                 data[name] = Decimal(data[name])
         return cls(**data)
+
+
+def timing_error(raw: dict, recorded_ms: int, *, historical: bool = False) -> str | None:
+    try:
+        generated = int(raw["book"]["current"])
+        updated = int(raw["book"]["update"])
+        gate_received = int(raw["gate_received_ms"])
+        dex_received = int(raw["dex_received_ms"])
+        block = int(raw["block"]["timestamp"], 16) * 1000
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return "MISSING_SOURCE_TIMESTAMPS" if historical else "SOURCE_MALFORMED"
+    stamps = (generated, updated, gate_received, dex_received)
+    if any(stamp > recorded_ms for stamp in (*stamps, block)) or updated > generated:
+        return "FUTURE_TIMESTAMP"
+    if any(recorded_ms - stamp > 5000 for stamp in stamps) or recorded_ms - block > 15000:
+        return "STALE"
+    if historical and abs(gate_received - dex_received) > 3000:
+        return "CROSS_VENUE_SKEW"
+    if historical and max(abs(block - generated), abs(block - updated)) > 5000:
+        return "BLOCK_TO_SOURCE_SKEW"
+    return None
+
+
+def historical_quality(obs: Observation) -> Observation:
+    if obs.error:
+        return obs
+    error = timing_error(obs.raw, obs.recorded_ms, historical=True)
+    return replace(obs, error=error) if error else obs
 
 
 def call_data(signature: str, types=(), args=()) -> str:
@@ -260,28 +288,26 @@ class Market:
         tuple_type = "(address,address,uint256,uint24,uint160)"
         raw["dex_request_ms"] = now_ms()
         raw["dex_request_monotonic_ns"] = time.monotonic_ns()
-        dex_buy, dex_sell, slot, liquidity, checked_block = self.rpc.batch([
+        dex_buy, dex_sell, slot, liquidity = self.rpc.batch([
             call_at(c.quoter, block_tag, "quoteExactOutputSingle" + "(" + tuple_type + ")", (tuple_type,), (buy_args,)),
             call_at(c.quoter, block_tag, "quoteExactInputSingle" + "(" + tuple_type + ")", (tuple_type,), (sell_args,)),
             call_at(c.pool, block_tag, "slot0()"),
             call_at(c.pool, block_tag, "liquidity()"),
-            ("eth_getBlockByNumber", [block_tag, False]),
         ], deadline)
-        end = now_ms()
-        raw["dex_received_ms"] = end
+        raw["dex_received_ms"] = now_ms()
         raw["dex_received_monotonic_ns"] = time.monotonic_ns()
-        raw.update(dex_buy=dex_buy, dex_sell=dex_sell, slot0=slot, liquidity=liquidity,
-                   checked_block_hash=checked_block["hash"] if checked_block else None)
+        raw.update(dex_buy=dex_buy, dex_sell=dex_sell, slot0=slot, liquidity=liquidity)
+        checked_block, = self.rpc.batch([("eth_getBlockByNumber", [block_tag, False])], deadline)
+        end = now_ms()
+        raw["block_check_received_ms"] = end
+        raw["checked_block_hash"] = checked_block["hash"] if checked_block else None
         if not checked_block or checked_block["hash"] != block["hash"]:
             raise MarketError("BLOCK_REORG")
         if int(liquidity, 16) <= 0:
             raise MarketError("NO_LIQUIDITY")
-        timestamps = (int(book["current"]), int(book["update"]), raw["gate_received_ms"], raw["dex_received_ms"])
-        block_ms = int(block["timestamp"], 16) * 1000
-        if any(stamp > end for stamp in (*timestamps, block_ms)) or timestamps[1] > timestamps[0]:
-            raise MarketError("FUTURE_TIMESTAMP")
-        if any(end - stamp > 5000 for stamp in timestamps) or end - block_ms > 15000:
-            raise MarketError("STALE")
+        issue = timing_error(raw, end)
+        if issue:
+            raise MarketError(issue)
         amount_out_types = ("uint256", "uint160", "uint32", "uint256")
         dex_cost = Decimal(unpack(dex_buy, *amount_out_types)[0]).scaleb(-c.quote_decimals)
         dex_proceeds = Decimal(unpack(dex_sell, *amount_out_types)[0]).scaleb(-c.quote_decimals)
