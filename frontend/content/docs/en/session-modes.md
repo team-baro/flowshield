@@ -6,7 +6,7 @@ The **Market session** picker lists ETH/BTC runs separately from earlier HSK ses
 | --- | --- | --- |
 | [market-replay](/runs/market-replay) | Recorded public HSKSwap and HashKey Global observations | Inspect the same block, book and simulated outcome again. |
 | [hedge-lab](/runs/hedge-lab) | Synthetic market path with injected faults | Exercise learned choices, partial hedges, adverse moves and uncertain outcomes. |
-| [seoul-live-1202](/dashboard?run=seoul-live-1202) | A 60-second public-feed session collected on Railway on December 2, 2026 | Examine decisions made during collection. Its saved results remain available after collection ends. |
+| [seoul-live-1202](https://flowshield-three.vercel.app/dashboard?run=seoul-live-1202) | A 60-second public-feed session collected on Railway on December 2, 2026 | Examine decisions made during collection. Its saved results remain available after collection ends. |
 | **Check live market** | A read-only request to both venues | See a current paired quote, or the timestamp and reason for an unavailable quote. The service caches each asset's result for 30 seconds. |
 
 ```mermaid

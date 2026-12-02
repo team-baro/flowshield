@@ -1,3 +1,4 @@
+import { locale, t } from "@/i18n";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
@@ -8,14 +9,14 @@ import "@fontsource-variable/geist-mono";
 import "../index.css";
 
 export const metadata: Metadata = {
-  title: { default: "FlowShield", template: "%s | FlowShield" },
-  description: "A conversational workspace for HSK market signals and paper trading.",
+  title: { default: t("app.name"), template: t("app.titleTemplate") },
+  description: t("app.description"),
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();
   return (
-    <html lang="en">
+    <html lang={locale}>
       <body><SwitchMotionProvider>{children}</SwitchMotionProvider></body>
     </html>
   );

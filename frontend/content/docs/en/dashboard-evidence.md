@@ -29,7 +29,7 @@ Use **Recent events** to investigate waits, stale input and rejections. An event
 
 ## Check exposure at the end of collection
 
-On the hosted December 2 session, **Complete** describes the end of the 60-second collection window. The final ledger still contains six BTC baseline and fixed-100 comparison accounts awaiting a CEX hedge. Open their strategy rows and plans to inspect the outstanding quantities. They remain separate from completed pairs and settled P&L. [End-of-window example](/dashboard?run=seoul-live-1202&view=strategies)
+On the hosted December 2 session, **Complete** describes the end of the 60-second collection window. The final ledger still contains six BTC baseline and fixed-100 comparison accounts awaiting a CEX hedge. Filter the strategy table by BTC and change the hedge delay to see each in-progress account. Open the matching plan in Decision ledger for its outstanding quantity. They remain separate from completed pairs and settled P&L. [End-of-window example](https://flowshield-three.vercel.app/dashboard?run=seoul-live-1202&view=strategies)
 
 ## Read legacy results
 

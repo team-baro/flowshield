@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -48,7 +49,7 @@ export function PreferRun({ children, dashboard = false }: { children: ReactNode
   }, [router, dashboard]);
   if (legacy) return children;
   return (
-    <div className="mx-auto max-w-2xl px-4 pt-[40dvh]" role="status" aria-label="Opening workspace">
+    <div className="mx-auto max-w-2xl px-4 pt-[40dvh]" role="status" aria-label={t("runs.directory.opening")}>
       <Skeleton className="mx-auto h-8 w-44" />
       <Skeleton className="mt-6 h-14 w-full" />
     </div>
@@ -83,7 +84,7 @@ export function MarketPicker({
   const value = (modern ? "run/" : "legacy/") + (id ?? "");
   return (
     <div className="grid min-w-0 gap-2">
-      <span className="text-xs font-medium text-muted-foreground">Market session</span>
+      <span className="text-xs font-medium text-muted-foreground">{t("runs.directory.session")}</span>
       <Select
         value={value}
         onOpenChange={setOpened}
@@ -92,25 +93,25 @@ export function MarketPicker({
           if (parseSessionId(selected)) router.push(destination(selected, kind === "run", dashboard));
         }}
       >
-        <SelectTrigger className="w-full" aria-label="Market session">
+        <SelectTrigger className="w-full" aria-label={t("runs.directory.session")}>
           <SelectValue>
-            <span className="truncate">{id ?? "Latest session"}</span>
+            <span className="truncate">{id ?? t("runs.directory.latest")}</span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent position="popper" className="max-w-[min(22rem,92vw)]">
           {Boolean(runs.length) && (
             <SelectGroup>
-              <SelectLabel>ETH and BTC</SelectLabel>
+              <SelectLabel>{t("runs.directory.majorMarkets")}</SelectLabel>
               {runs.map((run) => (
                 <SelectItem key={run.id} value={"run/" + run.id}>
-                  {run.id} / {label(run.mode)}
+                  {t("runs.directory.option", { id: run.id, mode: label(run.mode) })}
                 </SelectItem>
               ))}
             </SelectGroup>
           )}
           {Boolean(legacy.length) && (
             <SelectGroup>
-              <SelectLabel>HSK / USDT</SelectLabel>
+              <SelectLabel>{t("runs.directory.hskMarket")}</SelectLabel>
               {legacy.map((item) => (
                 <SelectItem key={item.id} value={"legacy/" + item.id}>
                   {item.id}

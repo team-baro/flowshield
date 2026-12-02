@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -69,11 +70,11 @@ type BodyResult = { body: string } | { status: 400 | 413 | 415; detail: string }
 async function readJson(request: NextRequest): Promise<BodyResult> {
   const encoding = request.headers.get("content-encoding");
   if (!isJson(request.headers.get("content-type")) || (encoding && encoding.toLowerCase() !== "identity")) {
-    return { status: 415, detail: "Send an application/json request." };
+    return { status: 415, detail: t("api.contentType") };
   }
 
-  const tooBig = { status: 413, detail: "The request body is too large." } as const;
-  const invalid = { status: 400, detail: "Send a valid JSON object." } as const;
+  const tooBig = { status: 413, detail: t("api.bodyTooBig") } as const;
+  const invalid = { status: 400, detail: t("api.invalidJson") } as const;
   const length = request.headers.get("content-length");
   if (length !== null && !/^\d+$/.test(length)) return invalid;
   if (length !== null && Number(length) > MAX_BODY_BYTES) return tooBig;
@@ -116,13 +117,13 @@ async function relay(method: Method, request: NextRequest, context: RouteContext
 
   const { path } = await context.params;
   if (path.some((segment) => !/^[A-Za-z0-9_-]{1,80}$/.test(segment))) {
-    return reject(404, "API endpoint not allowed.");
+    return reject(404, t("api.notAllowed"));
   }
   const endpoint = path.join("/");
   const route = routes[method].find(({ path }) => path.test(endpoint));
-  if (!route) return reject(404, "API endpoint not allowed.");
+  if (!route) return reject(404, t("api.notAllowed"));
   const query = search(request.nextUrl.searchParams, route.query);
-  if (query === null) return reject(400, "Invalid query parameters.");
+  if (query === null) return reject(400, t("api.invalidQuery"));
 
   const headers = new Headers({ Accept: "application/json" });
   let visitorCookie: string | undefined;
@@ -142,7 +143,7 @@ async function relay(method: Method, request: NextRequest, context: RouteContext
   let body: string | undefined;
   if (method === "POST") {
     if (request.headers.get("origin") !== access.webOrigin) {
-      return reject(403, "Send settings and chat requests from the FlowShield origin.");
+      return reject(403, t("api.originRequired"));
     }
     const input = await readJson(request);
     if ("status" in input) return reject(input.status, input.detail);
@@ -163,12 +164,12 @@ async function relay(method: Method, request: NextRequest, context: RouteContext
       signal: AbortSignal.any([request.signal, timeout]),
     });
   } catch {
-    return reject(timeout.aborted ? 504 : 502, "The FlowShield API did not respond.");
+    return reject(timeout.aborted ? 504 : 502, t("api.noResponse"));
   }
 
   if (!isJson(upstream.headers.get("content-type"))) {
     void upstream.body?.cancel().catch(() => {});
-    return reject(502, "The FlowShield API returned an unexpected response.");
+    return reject(502, t("api.unexpectedResponse"));
   }
 
   const response = new Response(upstream.body, {

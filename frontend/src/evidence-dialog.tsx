@@ -1,3 +1,4 @@
+import { locale, t } from "@/i18n";
 import { ArrowRight, X } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 
@@ -27,7 +28,7 @@ interface EvidenceDialogProps {
 
 type Detail = { kind: "event"; record: LedgerEvent } | { kind: "observation"; record: ObservationRecord }
 
-const KST_CLOCK = new Intl.DateTimeFormat("en-US", {
+const KST_CLOCK = new Intl.DateTimeFormat(locale, {
   timeZone: "Asia/Seoul",
   hour: "2-digit",
   minute: "2-digit",
@@ -41,13 +42,15 @@ function humanReason(code: string) {
 
 function displayAmount(value: unknown, digits: number, unit: string, signed = false) {
   if ((typeof value !== "string" && typeof value !== "number") || !Number.isFinite(Number(value))) return "—"
-  return numberLabel(value, digits, signed) + " " + unit
+  return t("dashboard.amountUnit", { value: numberLabel(value, digits, signed), unit })
 }
 
 function titleFor(target: EvidenceTarget | null) {
-  if (!target) return "Trade evidence"
-  if (target.kind === "account") return (POLICY_LABELS[target.account.policy] ?? target.account.policy) + " balances"
-  return (target.kind === "event" ? "Event #" : "Observation #") + target.id
+  if (!target) return t("dashboard.tradeEvidence")
+  if (target.kind === "account") return t("dashboard.accountBalances", { policy: POLICY_LABELS[target.account.policy] ?? target.account.policy })
+  return target.kind === "event"
+    ? t("dashboard.eventId", { id: target.id })
+    : t("dashboard.observationId", { id: target.id })
 }
 
 function DetailList({ entries }: { entries: [string, ReactNode][] }) {
@@ -68,9 +71,9 @@ function RawDetail({ data }: { data: unknown }) {
   return (
     <details className="rounded-md border">
       <summary className="cursor-pointer rounded-md px-3 py-2.5 text-sm font-medium">
-        Raw data
+        {t("dashboard.rawData")}
       </summary>
-      <pre className="max-h-56 overflow-auto border-t bg-muted/50 p-3 font-mono text-xs" tabIndex={0} aria-label="Raw JSON">
+      <pre className="max-h-56 overflow-auto border-t bg-muted/50 p-3 font-mono text-xs" tabIndex={0} aria-label={t("dashboard.rawJson")}>
         {JSON.stringify(data, null, 2)}
       </pre>
     </details>
@@ -80,16 +83,16 @@ function RawDetail({ data }: { data: unknown }) {
 function AccountDetail({ account }: { account: Account }) {
   const balances = account.balances
   if (!balances) {
-    return <p className="text-sm text-muted-foreground">Opening balances will appear after the first valid quote.</p>
+    return <p className="text-sm text-muted-foreground">{t("dashboard.openingBalances")}</p>
   }
   return (
     <DetailList entries={[
-      ["HSKSwap WHSK", displayAmount(balances.dex_base, 8, "WHSK")],
-      ["HSKSwap USDT", displayAmount(balances.dex_quote, 4, "USDT")],
-      ["Gate HSK", displayAmount(balances.cex_base, 8, "HSK")],
-      ["Gate USDT", displayAmount(balances.cex_quote, 4, "USDT")],
-      ["Excess PnL", displayAmount(account.excess_pnl, 6, "USDT", true)],
-      ["Signal recheck", account.pending ? "Pending" : "No pending signal"],
+      [t("dashboard.hskSwapBase"), displayAmount(balances.dex_base, 8, "WHSK")],
+      [t("dashboard.hskSwapQuote"), displayAmount(balances.dex_quote, 4, "USDT")],
+      [t("dashboard.gateBase"), displayAmount(balances.cex_base, 8, "HSK")],
+      [t("dashboard.gateQuote"), displayAmount(balances.cex_quote, 4, "USDT")],
+      [t("dashboard.excessPnl"), displayAmount(account.excess_pnl, 6, "USDT", true)],
+      [t("dashboard.signalRecheck"), account.pending ? t("dashboard.pending") : t("dashboard.noPending")],
     ]} />
   )
 }
@@ -99,15 +102,15 @@ function EventDetail({ record, onTargetChange }: {
   onTargetChange: EvidenceDialogProps["onTargetChange"]
 }) {
   const observation = record.observation
-  const entries: [string, ReactNode][] = [["Decision", eventLabel(record)]]
-  if (record.reason) entries.push(["Reason", humanReason(record.reason)])
-  if (record.payload.bps != null) entries.push(["Expected net return", displayAmount(record.payload.bps, 2, "bps", true)])
+  const entries: [string, ReactNode][] = [[t("dashboard.decision"), eventLabel(record)]]
+  if (record.reason) entries.push([t("dashboard.reason"), humanReason(record.reason)])
+  if (record.payload.bps != null) entries.push([t("dashboard.expectedReturn"), displayAmount(record.payload.bps, 2, t("dashboard.basisPointsUnit"), true)])
   if (record.payload.net != null) entries.push([
-    record.kind === "PAIRED_FILL" ? "Paper PnL" : "Expected net PnL",
+    record.kind === "PAIRED_FILL" ? t("dashboard.paperPnl") : t("dashboard.expectedNetPnl"),
     displayAmount(record.payload.net, 6, "USDT", true),
   ])
-  if (record.account) entries.push(["Account", POLICY_LABELS[record.account.split("/")[1]] ?? record.account])
-  entries.push(["Config version", record.version])
+  if (record.account) entries.push([t("dashboard.account"), POLICY_LABELS[record.account.split("/")[1]] ?? record.account])
+  entries.push([t("dashboard.configVersion"), record.version])
 
   return (
     <>
@@ -115,7 +118,7 @@ function EventDetail({ record, onTargetChange }: {
       {observation != null && (
         <Button type="button" variant="outline" size="sm" className="w-fit"
           onClick={() => onTargetChange({ kind: "observation", id: observation })}>
-          View observation #{observation} <ArrowRight aria-hidden="true" className="size-3.5" />
+          {t("dashboard.viewObservation", { id: observation })} <ArrowRight aria-hidden="true" className="size-3.5" />
         </Button>
       )}
       <RawDetail data={record.payload} />
@@ -126,19 +129,19 @@ function EventDetail({ record, onTargetChange }: {
 function ObservationDetail({ record }: { record: ObservationRecord }) {
   const payload = record.payload
   const entries: [string, ReactNode][] = [
-    ["Received (KST)", KST_CLOCK.format(record.recorded_ms)],
+    [t("dashboard.receivedKst"), KST_CLOCK.format(record.recorded_ms)],
   ]
   if (payload.error) {
-    entries.push(["Rejection reason", humanReason(payload.error)])
+    entries.push([t("dashboard.rejectionReason"), humanReason(payload.error)])
   } else {
     entries.push(
-      ["Block", payload.block],
-      ["Gate order book ID", payload.book_id],
-      ["Quote size", displayAmount(payload.quantity, 8, "HSK")],
-      ["HSKSwap buy", displayAmount(payload.dex_buy, 6, "USDT")],
-      ["HSKSwap sell", displayAmount(payload.dex_sell, 6, "USDT")],
-      ["Gate buy", displayAmount(payload.cex_buy, 6, "USDT")],
-      ["Gate sell", displayAmount(payload.cex_sell, 6, "USDT")],
+      [t("dashboard.block"), payload.block],
+      [t("dashboard.gateBookId"), payload.book_id],
+      [t("dashboard.quoteSize"), displayAmount(payload.quantity, 8, "HSK")],
+      [t("dashboard.hskSwapBuy"), displayAmount(payload.dex_buy, 6, "USDT")],
+      [t("dashboard.hskSwapSell"), displayAmount(payload.dex_sell, 6, "USDT")],
+      [t("dashboard.gateBuy"), displayAmount(payload.cex_buy, 6, "USDT")],
+      [t("dashboard.gateSell"), displayAmount(payload.cex_sell, 6, "USDT")],
     )
   }
   return (
@@ -174,7 +177,7 @@ function RemoteEvidence({
       .then((value) => { if (!request.signal.aborted) setDetail(value) })
       .catch((cause: unknown) => {
         if (!request.signal.aborted)
-          setError(cause instanceof Error ? cause.message : "Could not load the record.")
+          setError(cause instanceof Error ? cause.message : t("dashboard.loadRecordError"))
       })
     return () => request.abort()
   }, [attempt, id, kind, sessionId])
@@ -186,11 +189,11 @@ function RemoteEvidence({
         setError("")
         setAttempt((value) => value + 1)
       }}>
-        Try again
+        {t("dashboard.tryAgain")}
       </Button>
     </div>
   )
-  if (!detail) return <p role="status" className="text-sm text-muted-foreground">Loading record…</p>
+  if (!detail) return <p role="status" className="text-sm text-muted-foreground">{t("dashboard.loadingRecord")}</p>
   if (detail.kind === "event") return <EventDetail record={detail.record} onTargetChange={onTargetChange} />
   return <ObservationDetail record={detail.record} />
 }
@@ -217,11 +220,11 @@ export function EvidenceDialog({ sessionId, target, onTargetChange }: EvidenceDi
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>{titleFor(target)}</DialogTitle>
           <DialogDescription className="sr-only">
-            {target?.kind === "account" ? "Paper account balances by exchange." : "Evidence recorded during this paper session."}
+            {target?.kind === "account" ? t("dashboard.accountBalanceDescription") : t("dashboard.evidenceDescription")}
           </DialogDescription>
         </DialogHeader>
         <DialogClose asChild>
-          <Button type="button" variant="ghost" size="icon" className="absolute top-4 right-4" aria-label="Close">
+          <Button type="button" variant="ghost" size="icon" className="absolute top-4 right-4" aria-label={t("actions.close")}>
             <X aria-hidden="true" className="size-4" />
           </Button>
         </DialogClose>

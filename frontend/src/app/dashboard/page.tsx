@@ -1,10 +1,11 @@
+import { t } from "@/i18n";
 import { PreferRun } from "@/runs/run-directory";
 import type { Metadata } from "next";
 import { RunView } from "@/runs/run-view";
 import { DashboardView } from "@/dashboard-view";
 import { parseSessionId } from "@/types";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: t("nav.dashboard") };
 
 export default async function DashboardPage({ searchParams }: {
   searchParams: Promise<{ session?: string | string[]; view?: string | string[]; event?: string | string[]; run?: string | string[] }>;

@@ -1,6 +1,6 @@
 ## Review the trading loop in three minutes
 
-FlowShield enters the AI Agent Trading track with two markets on HashKey Chain. It compares exact-size ETH and BTC quotes on HSKSwap with executable spot depth on HashKey Global. The public demo runs the decisions, risk checks, fills and account ledger in paper mode. [Official track description](https://dorahacks.io/hackathon/hskchainseoul/detail)
+FlowShield addresses the AI Agent Trading track with two markets on HashKey Chain. It compares exact-size ETH and BTC quotes on HSKSwap with executable spot depth on HashKey Global. The public demo runs the decisions, risk checks, fills and account ledger in paper mode. [Official track description](https://dorahacks.io/hackathon/hskchainseoul/detail)
 
 | Time | What to do | What to look for |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ For a presentation without network access to the venues, the local seed includes
 | Monitor markets and analyze on-chain data | Exact-input sales, exact-output buys, block numbers and Global depth for the same rounded quantity. [Market record](/dashboard?run=market-replay) |
 | Detect spread opportunities and generate signals | The 25, 50 and 100 USDT ladder evaluates both directions with depth, fees, gas, slippage and a reserve. The selector chooses an eligible candidate or waits. [Trading rules](/docs/dex-first-trading) |
 | Execute autonomously and manage positions | Each paper plan links the recheck, DEX fill, CEX hedge and venue balances. The separate private runner journals signed transaction intent and reconciles the spot order. [Execution boundary](/docs/execution-boundary) |
-| Enforce risk controls and stop-loss rules | The lab exposes partial fills, residual exposure, stops and uncertain confirmations. Inspect an outstanding hedge after a bounded session ends. [Outstanding hedges](/dashboard?run=seoul-live-1202&view=strategies) |
+| Enforce risk controls and stop-loss rules | The lab exposes partial fills, residual exposure, stops and uncertain confirmations. Inspect an outstanding hedge after a bounded session ends. [Outstanding hedges](https://flowshield-three.vercel.app/dashboard?run=seoul-live-1202&view=strategies) |
 | Show P&L and adjust activity in conversation | Ask about positions, realized results and waits. Change the position cap, trade cooldown, loss budget or target assets and confirm the new settings. [Chat controls](/docs/chat-controls) |
 
 ## Read the spread before drawing conclusions

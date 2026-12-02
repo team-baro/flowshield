@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchJson, sessionPath, type Conversation, type ConversationDetail } from "./types";
 
@@ -13,7 +14,7 @@ type SendPhase = "opening" | "answering" | "retrying";
 type PendingAttempt = Attempt & { phase: SendPhase };
 
 function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Could not load the conversation.";
+  return error instanceof Error ? error.message : t("workspace.chat.loadError");
 }
 
 function remember(id: string | null) {

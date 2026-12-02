@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { runs as english } from "@/i18n/en/runs";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, ChartNoAxesCombined, CircleAlert, Gauge, LoaderCircle, Wallet, Waves } from "lucide-react";
@@ -11,11 +13,12 @@ import { fetchJson } from "@/types";
 import { useReplyReveal } from "@/use-reply-reveal";
 import { label, runApi, sendJson, type RunMessage } from "./types";
 
+// The server parses these English commands independently of the interface locale.
 const prompts = [
-  { title: "Positions and P&L", text: "Show positions and P&L", icon: Wallet },
-  { title: "Explain a decision", text: "Explain the last decision", icon: CircleAlert },
-  { title: "Compare strategies", text: "Compare strategies", icon: ChartNoAxesCombined },
-  { title: "Trading settings", text: "Show current trading settings", icon: Gauge },
+  { title: t("runs.chat.prompt.positions"), text: english["runs.chat.command.positions"], icon: Wallet },
+  { title: t("runs.chat.prompt.lastDecision"), text: english["runs.chat.command.lastDecision"], icon: CircleAlert },
+  { title: t("runs.chat.prompt.compare"), text: english["runs.chat.command.compare"], icon: ChartNoAxesCombined },
+  { title: t("runs.chat.prompt.settings"), text: english["runs.chat.command.settings"], icon: Gauge },
 ];
 
 function Reply({ text, animate }: { text: string; animate: boolean }) {
@@ -58,7 +61,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
         setError("");
       } catch (cause) {
         if (signal?.aborted) return;
-        setError(cause instanceof Error ? cause.message : "Conversation unavailable.");
+        setError(cause instanceof Error ? cause.message : t("runs.chat.unavailable"));
         setStatus("failed");
       }
     },
@@ -76,7 +79,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
 
   const send = useCallback(async (trimmed: string, proposal?: string) => {
     if (!path) return;
-    setPending(proposal ? "Applying settings" : "Reading the run ledger");
+    setPending(proposal ? t("runs.chat.applying") : t("runs.chat.reading"));
     setPendingText(proposal ? "" : trimmed);
     setError("");
     try {
@@ -96,7 +99,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
       if (proposal) refresh();
     } catch (cause) {
       if (!proposal) setDraft((current) => current || trimmed);
-      setError(cause instanceof Error ? cause.message : "The request could not be completed.");
+      setError(cause instanceof Error ? cause.message : t("runs.chat.failed"));
     } finally {
       lock.current = false;
       setPending("");
@@ -129,7 +132,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
     if (!path || status !== "ready") {
       queued.current = trimmed;
       setPendingText(trimmed);
-      setPending("Opening conversation");
+      setPending(t("runs.chat.opening"));
       return;
     }
     void send(trimmed, proposal);
@@ -154,7 +157,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
                     <Waves size={15} aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="mb-1.5 text-sm font-semibold">FlowShield</p>
+                    <p className="mb-1.5 text-sm font-semibold">{t("runs.chat.brand")}</p>
                     <Reply text={message.text} animate={index === animated} />
                     {id && /^Event [1-9][0-9]*\b/.test(message.text) && (
                       <Button asChild size="sm" variant="outline" className="mt-2">
@@ -166,13 +169,13 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
                             message.text.split(" ")[1]
                           }
                         >
-                          Open ledger event
+                          {t("runs.chat.openLedger")}
                         </Link>
                       </Button>
                     )}
                     {message.proposal && (
                       <Card className="mt-3 gap-3 p-4 shadow-none">
-                        <h3 className="text-sm font-semibold">Review settings change</h3>
+                        <h3 className="text-sm font-semibold">{t("runs.chat.reviewChange")}</h3>
                         <dl className="divide-y">
                           {Object.entries(message.proposal.changes).map(([key, value]) => (
                             <div key={key} className="flex justify-between gap-4 py-2 text-sm">
@@ -187,9 +190,9 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
                           disabled={disabled || version !== message.proposal.version}
                           onClick={() => void submit("", message.proposal!.id)}
                         >
-                          {version === undefined ? "Checking settings version" : version === message.proposal.version
-                            ? "Confirm change"
-                            : "Previous settings version"}
+                          {version === undefined ? t("runs.chat.checkingVersion") : version === message.proposal.version
+                            ? t("runs.chat.confirmChange")
+                            : t("runs.chat.previousVersion")}
                         </Button>
                       </Card>
                     )}
@@ -203,14 +206,14 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
             {(pending || status === "loading") && (
               <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
                 <LoaderCircle className="size-4 motion-safe:animate-spin" />
-                {pending || "Opening conversation"}
+                {pending || t("runs.chat.opening")}
               </p>
             )}
             {error && (
               <div role="alert" className="grid justify-items-start gap-2 text-sm">
                 <p>{error}</p>
                 <Button size="sm" variant="outline" onClick={() => void read()}>
-                  Reload conversation
+                  {t("runs.chat.reload")}
                 </Button>
               </div>
             )}
@@ -227,9 +230,9 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
       >
         {empty && (
           <header className="fs-enter mx-auto mb-6 w-full max-w-3xl text-center sm:mb-8">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">Ask FlowShield</h1>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">{t("runs.chat.welcome")}</h1>
             <p className="mx-auto mt-2 text-base leading-6 text-muted-foreground md:text-lg md:leading-7">
-              Explore ETH and BTC positions, trading decisions and hedge execution.
+              {t("runs.chat.intro")}
             </p>
           </header>
         )}
@@ -243,8 +246,8 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
           <Textarea
             rows={1}
             maxLength={500}
-            aria-label="Message FlowShield"
-            placeholder="Message FlowShield"
+            aria-label={t("runs.chat.message")}
+            placeholder={t("runs.chat.message")}
             value={draft}
             onChange={(event) => {
               onInteract();
@@ -267,7 +270,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
           <Button
             type="submit"
             size="icon"
-            aria-label="Send message"
+            aria-label={t("runs.chat.send")}
             disabled={disabled || !draft.trim()}
             className="fs-interactive mb-0.5 size-9 rounded-full"
           >
@@ -276,7 +279,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
         </form>
         {empty && (
           <div
-            aria-label="Suggested questions"
+            aria-label={t("runs.chat.suggestions")}
             className="fs-enter-late mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-1.5"
           >
             {prompts.map(({ title, text, icon: Icon }) => (

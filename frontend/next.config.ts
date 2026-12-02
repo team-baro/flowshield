@@ -5,8 +5,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   outputFileTracingIncludes: {
-    "/docs": ["./content/docs/*.md"],
-    "/docs/*": ["./content/docs/*.md"],
+    "/docs": ["./content/docs/*/*.md"],
+    "/docs/*": ["./content/docs/*/*.md"],
   },
 };
 

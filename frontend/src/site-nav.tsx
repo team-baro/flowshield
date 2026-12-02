@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import Link from "next/link";
 import { Waves } from "lucide-react";
 import type { ReactNode } from "react";
@@ -7,9 +8,9 @@ import { SiteSwitch } from "./site-switch";
 import { withSessionQuery } from "./types";
 
 const pages = [
-  { id: "chat", label: "Workspace" },
-  { id: "dashboard", label: "Dashboard" },
-  { id: "docs", label: "Docs" },
+  { id: "chat", label: t("nav.workspace") },
+  { id: "dashboard", label: t("nav.dashboard") },
+  { id: "docs", label: t("nav.docs") },
 ] as const;
 
 export function SiteNav({ current, currentHref, session, run, leading, trailing }: {
@@ -28,13 +29,13 @@ export function SiteNav({ current, currentHref, session, run, leading, trailing 
       <div className="grid h-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2 sm:gap-3 sm:px-4 lg:px-5">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">
           {leading}
-          <Link href={workspace} aria-label="FlowShield workspace"
+          <Link href={workspace} aria-label={t("nav.home")}
             className={cn("shrink-0 items-center gap-2 rounded-md text-sm font-semibold tracking-tight",
               leading ? "hidden sm:inline-flex" : "inline-flex")}>
             <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
               <Waves size={15} strokeWidth={2.15} aria-hidden="true" />
             </span>
-            <span className="hidden md:inline">FlowShield</span>
+            <span className="hidden md:inline">{t("app.name")}</span>
           </Link>
         </div>
         <SiteSwitch links={pages.map(({ id, label }) => ({

@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { NextRequest } from "next/server";
 
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i;
@@ -33,7 +34,7 @@ function parseOrigin(raw: string | undefined, allowLocalHttp: boolean): URL | nu
 }
 
 function invalidConfiguration(): DeniedAccess {
-  return { allowed: false, status: 503, detail: "FlowShield access is not configured." };
+  return { allowed: false, status: 503, detail: t("api.notConfigured") };
 }
 
 // A reverse proxy can present a loopback Host, so production local mode requires an explicit opt-in.
@@ -66,7 +67,7 @@ export function authorize(request: NextRequest): Access {
   }
 
   if (host !== webOrigin.host || request.nextUrl.protocol !== "https:") {
-    return { allowed: false, status: 403, detail: "Open the configured HTTPS origin." };
+    return { allowed: false, status: 403, detail: t("api.httpsOrigin") };
   }
   return { allowed: true, webOrigin: webOrigin.origin, apiOrigin: apiOrigin.origin, apiToken: token, publicHttps: true };
 }

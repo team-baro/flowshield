@@ -84,6 +84,7 @@ uv run --locked pytest -q
 forge test
 npm --prefix frontend run build
 npm --prefix frontend run typecheck
+npm --prefix frontend run check:copy
 ```
 
 The recording and its digest are checked in. Rebuild the chart with `uv run docs/figures/recorded_edges.py`. To run the legacy WHSK/Gate experiment, seed it with `uv run flowshield replay --session demo` and open [the legacy workspace](http://127.0.0.1:3000/sessions/demo). [Recording manifest](config/v3-demo.jsonl.manifest.json)
@@ -93,5 +94,7 @@ The recording and its digest are checked in. Rebuild the chart with `uv run docs
 | For | Start here |
 | --- | --- |
 | Judges | [Demo walkthrough](docs/v0.3-demo.md), [Track 1 evidence](https://flowshield-three.vercel.app/docs/hackathon-track), [requirements and remaining gaps](docs/spec-coverage.md) |
-| Developers | [Architecture and implementation plan](docs/v0.3-hackathon-plan.md), [original WHSK/Gate design](docs/development-plan.md), [web guide sources](frontend/content/docs) |
+| Developers | [Architecture and implementation plan](docs/v0.3-hackathon-plan.md), [original WHSK/Gate design](docs/development-plan.md), [English web guides](frontend/content/docs/en) |
 | Operators | [Deployment, persistence and recovery](docs/operator-guide.md), [funded execution prerequisites](docs/v0.3-live.md) |
+
+The app ships in English. UI text, accessibility labels and metadata use [typed message keys](frontend/src/i18n/en). Assistant reply templates and public API messages use a [server catalog](flowshield/locales/en.json). Each web guide has a stable slug and a [locale-specific Markdown file](frontend/content/docs/en). Screenshots and diagrams open at full size from the hosted guides.

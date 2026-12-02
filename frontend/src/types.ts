@@ -1,3 +1,5 @@
+import { locale, t } from "@/i18n";
+
 export type Cost = "base" | "stress";
 
 export interface LedgerEvent {
@@ -117,74 +119,74 @@ export interface ConversationDetail {
 }
 
 export const MODE_LABELS: Record<Session["mode"], string> = {
-  demo: "Synthetic demo",
-  paper: "Paper trading",
-  replay: "Replay",
+  demo: t("legacy.mode.demo"),
+  paper: t("legacy.mode.paper"),
+  replay: t("legacy.mode.replay"),
 };
 
 export const STATUS_LABELS: Record<string, string> = {
-  RUNNING: "Collecting",
-  COMPLETE: "Complete",
-  INTERRUPTED: "Interrupted",
-  PAUSED: "Paused",
+  RUNNING: t("legacy.status.RUNNING"),
+  COMPLETE: t("legacy.status.COMPLETE"),
+  INTERRUPTED: t("legacy.status.INTERRUPTED"),
+  PAUSED: t("legacy.status.PAUSED"),
 };
 
 export const POLICY_LABELS: Record<string, string> = {
-  original_30bps: "Baseline",
-  relaxed_5bps: "Lower threshold",
-  relaxed_0bps: "Break-even",
-  frequency_minus10bps: "Loss-tolerant",
+  original_30bps: t("legacy.policy.original_30bps"),
+  relaxed_5bps: t("legacy.policy.relaxed_5bps"),
+  relaxed_0bps: t("legacy.policy.relaxed_0bps"),
+  frequency_minus10bps: t("legacy.policy.frequency_minus10bps"),
 };
 
 export const REASONS: Record<string, string> = {
-  BELOW_THRESHOLD: "Below threshold",
-  ASSET_DISABLED: "HSK disabled",
-  PAIR_LIMIT: "Fill limit reached",
-  TRADE_COOLDOWN: "Trade cooldown active",
-  LOSS_BUDGET: "Loss budget exceeded",
-  INSUFFICIENT_INVENTORY: "Insufficient inventory",
-  STATE_CONSUMED: "Quote or pool state reused",
-  RECHECK_NOT_FRESH: "Fresh observation required",
-  STALE: "Stale market data",
-  FUTURE_TIMESTAMP: "Future timestamp",
-  DEPTH_INSUFFICIENT: "Insufficient order book depth",
-  BOOK_CROSSED: "Crossed order book",
-  BOOK_INVALID: "Invalid order book",
-  GATE_UNAVAILABLE: "Gate unavailable",
-  RPC_UNAVAILABLE: "HSK RPC unavailable",
-  RPC_CALL_FAILED: "On-chain quote failed",
-  BLOCK_REORG: "Block hash changed",
-  TIME_REVERSED: "Out-of-order timestamp",
-  SOURCE_MALFORMED: "Malformed market data",
-  QUANTITY_CHANGED: "Quote size mismatch",
-  GATE_ORDER_LIMIT: "Outside Gate order limits",
-  NO_LIQUIDITY: "No pool liquidity",
+  BELOW_THRESHOLD: t("legacy.reason.BELOW_THRESHOLD"),
+  ASSET_DISABLED: t("legacy.reason.ASSET_DISABLED"),
+  PAIR_LIMIT: t("legacy.reason.PAIR_LIMIT"),
+  TRADE_COOLDOWN: t("legacy.reason.TRADE_COOLDOWN"),
+  LOSS_BUDGET: t("legacy.reason.LOSS_BUDGET"),
+  INSUFFICIENT_INVENTORY: t("legacy.reason.INSUFFICIENT_INVENTORY"),
+  STATE_CONSUMED: t("legacy.reason.STATE_CONSUMED"),
+  RECHECK_NOT_FRESH: t("legacy.reason.RECHECK_NOT_FRESH"),
+  STALE: t("legacy.reason.STALE"),
+  FUTURE_TIMESTAMP: t("legacy.reason.FUTURE_TIMESTAMP"),
+  DEPTH_INSUFFICIENT: t("legacy.reason.DEPTH_INSUFFICIENT"),
+  BOOK_CROSSED: t("legacy.reason.BOOK_CROSSED"),
+  BOOK_INVALID: t("legacy.reason.BOOK_INVALID"),
+  GATE_UNAVAILABLE: t("legacy.reason.GATE_UNAVAILABLE"),
+  RPC_UNAVAILABLE: t("legacy.reason.RPC_UNAVAILABLE"),
+  RPC_CALL_FAILED: t("legacy.reason.RPC_CALL_FAILED"),
+  BLOCK_REORG: t("legacy.reason.BLOCK_REORG"),
+  TIME_REVERSED: t("legacy.reason.TIME_REVERSED"),
+  SOURCE_MALFORMED: t("legacy.reason.SOURCE_MALFORMED"),
+  QUANTITY_CHANGED: t("legacy.reason.QUANTITY_CHANGED"),
+  GATE_ORDER_LIMIT: t("legacy.reason.GATE_ORDER_LIMIT"),
+  NO_LIQUIDITY: t("legacy.reason.NO_LIQUIDITY"),
 };
 
 export function eventLabel(event: Pick<LedgerEvent, "kind">) {
   const labels: Record<string, string> = {
-    MARKET_OBSERVED: "Observation accepted",
-    MARKET_REJECTED: "Observation rejected",
-    SIGNAL: "Trade signal",
-    REJECTED: "Trade rejected",
-    PAIRED_FILL: "Paper fill",
-    SESSION_ENDED: "Session ended",
-    SESSION_RESUMED: "Session resumed",
-    CONFIG_APPLIED: "Settings updated",
-    REPLAY_CONFIG: "Replay settings updated",
+    MARKET_OBSERVED: t("legacy.event.MARKET_OBSERVED"),
+    MARKET_REJECTED: t("legacy.event.MARKET_REJECTED"),
+    SIGNAL: t("legacy.event.SIGNAL"),
+    REJECTED: t("legacy.event.REJECTED"),
+    PAIRED_FILL: t("legacy.event.PAIRED_FILL"),
+    SESSION_ENDED: t("legacy.event.SESSION_ENDED"),
+    SESSION_RESUMED: t("legacy.event.SESSION_RESUMED"),
+    CONFIG_APPLIED: t("legacy.event.CONFIG_APPLIED"),
+    REPLAY_CONFIG: t("legacy.event.REPLAY_CONFIG"),
   };
   return labels[event.kind] ?? event.kind;
 }
 
 export function numberLabel(value: string | number | null | undefined, maxFractionDigits = 4, signed = false) {
   if (value == null || !Number.isFinite(Number(value))) return "—";
-  return new Intl.NumberFormat("en-US", { maximumFractionDigits: maxFractionDigits,
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: maxFractionDigits,
     signDisplay: signed ? "exceptZero" : "auto" }).format(Number(value));
 }
 
 export function timeLabel(stamp: number | null) {
   if (!stamp) return "—";
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
   }).format(stamp);
 }
@@ -218,7 +220,7 @@ export async function fetchJson<T>(url: string, options?: RequestInit): Promise<
   const body = await response.json().catch((): unknown => null);
   if (!response.ok) {
     const detail = body && typeof body === "object" && "detail" in body && typeof body.detail === "string"
-      ? body.detail : "The request could not be completed.";
+      ? body.detail : t("api.requestFailed");
     throw new ApiError(response.status, detail);
   }
   return body as T;

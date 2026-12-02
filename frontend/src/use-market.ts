@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchJson, sessionPath, type Dashboard, type LedgerEvent } from "./types";
 
@@ -26,7 +27,7 @@ export function useMarket(requested?: string) {
       setProblem(undefined);
     } catch (error) {
       if (controller.signal.aborted) return;
-      setProblem(error instanceof ApiError ? error.message : "Couldn't reach the FlowShield API.");
+      setProblem(error instanceof ApiError ? error.message : t("workspace.market.connectionError"));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }

@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+
 import Link from "next/link";
 import { createContext, useContext, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 
@@ -75,7 +77,7 @@ export function SiteSwitch({ links }: { links: ViewLink[] }) {
   }, [motion, selected]);
 
   return (
-    <nav aria-label="Main navigation"
+    <nav aria-label={t("nav.aria")}
       className="isolate w-[min(16rem,calc(100vw-6rem))] rounded-full bg-muted p-1 sm:w-[21rem]">
       <div className="relative grid grid-cols-3">
         <span ref={indicator} aria-hidden="true" data-slot="view-indicator"

@@ -1,6 +1,13 @@
+import { t } from "@/i18n";
 import { withSessionQuery } from "@/types";
 
-export const guideGroups = ["Getting started", "Using FlowShield", "Shipping and verification"] as const;
+export const guideGroups = ["gettingStarted", "usingFlowShield", "shipping"] as const;
+
+export const guideGroupLabels = {
+  gettingStarted: t("docs.group.gettingStarted"),
+  usingFlowShield: t("docs.group.usingFlowShield"),
+  shipping: t("docs.group.shipping"),
+} as const;
 
 interface GuideInfo {
   slug: string;
@@ -12,48 +19,48 @@ interface GuideInfo {
 
 export const guides: readonly GuideInfo[] = [
   {
-    slug: "overview", label: "Overview", title: "FlowShield documentation",
-    description: "Follow one recorded BTC trade from its HSKSwap quote to the hedge and settled paper result.",
+    slug: "overview", label: t("docs.guide.overview.label"), title: t("docs.guide.overview.title"),
+    description: t("docs.guide.overview.description"),
   },
   {
-    slug: "hackathon-track", label: "Hackathon Track 1", title: "Hackathon Track 1",
-    description: "Review Track 1 in three minutes using a recorded BTC trade, an ETH stop-loss and a confirmed size change.",
-    group: "Getting started",
+    slug: "hackathon-track", label: t("docs.guide.hackathon.track.label"), title: t("docs.guide.hackathon.track.label"),
+    description: t("docs.guide.hackathon.track.description"),
+    group: "gettingStarted",
   },
   {
-    slug: "quickstart", label: "Quickstart", title: "Quickstart",
-    description: "Try the hosted recording, seed both local demos and collect a fresh market window.",
-    group: "Getting started",
+    slug: "quickstart", label: t("docs.guide.quickstart.label"), title: t("docs.guide.quickstart.label"),
+    description: t("docs.guide.quickstart.description"),
+    group: "gettingStarted",
   },
   {
-    slug: "dex-first-trading", label: "ETH and BTC runs", title: "ETH and BTC trading runs",
-    description: "Price both directions, check costs and compare the AI selector with two independent controls.",
-    group: "Using FlowShield",
+    slug: "session-modes", label: t("docs.guide.session.modes.label"), title: t("docs.guide.session.modes.label"),
+    description: t("docs.guide.session.modes.description"),
+    group: "gettingStarted",
   },
   {
-    slug: "session-modes", label: "Session modes", title: "Session modes",
-    description: "Choose a market source and see how a bounded paper run becomes a replay.",
-    group: "Getting started",
+    slug: "dex-first-trading", label: t("docs.guide.dex.first.trading.label"), title: t("docs.guide.dex.first.trading.title"),
+    description: t("docs.guide.dex.first.trading.description"),
+    group: "usingFlowShield",
   },
   {
-    slug: "chat-controls", label: "Chat and risk controls", title: "Chat and risk controls",
-    description: "Read venue inventory and settled P&L, then confirm and replay a change to the agent's limits.",
-    group: "Using FlowShield",
+    slug: "chat-controls", label: t("docs.guide.chat.controls.label"), title: t("docs.guide.chat.controls.label"),
+    description: t("docs.guide.chat.controls.description"),
+    group: "usingFlowShield",
   },
   {
-    slug: "dashboard-evidence", label: "Dashboard and evidence", title: "Dashboard and evidence",
-    description: "Inspect a source block, compare paper accounts and follow open exposure to the decision ledger.",
-    group: "Using FlowShield",
+    slug: "dashboard-evidence", label: t("docs.guide.dashboard.evidence.label"), title: t("docs.guide.dashboard.evidence.label"),
+    description: t("docs.guide.dashboard.evidence.description"),
+    group: "usingFlowShield",
   },
   {
-    slug: "execution-boundary", label: "DEX execution", title: "DEX execution boundary",
-    description: "Trace the private operator path and see which mainnet, local-chain and exchange artifacts are available.",
-    group: "Shipping and verification",
+    slug: "execution-boundary", label: t("docs.guide.execution.boundary.label"), title: t("docs.guide.execution.boundary.title"),
+    description: t("docs.guide.execution.boundary.description"),
+    group: "shipping",
   },
   {
-    slug: "deployment-security", label: "Deployment and security", title: "Deployment and security",
-    description: "Configure the gateway, run the bounded worker and keep the ledger and market recordings together.",
-    group: "Shipping and verification",
+    slug: "deployment-security", label: t("docs.guide.deployment.security.label"), title: t("docs.guide.deployment.security.label"),
+    description: t("docs.guide.deployment.security.description"),
+    group: "shipping",
   },
 ];
 

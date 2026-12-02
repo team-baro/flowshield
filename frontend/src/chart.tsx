@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useId, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { Line, LineChart, ReferenceDot, ReferenceLine, XAxis, YAxis } from "recharts";
@@ -9,7 +10,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { numberLabel, type ChartPoint } from "./types";
 
 const chartConfig = {
-  bps: { label: "Net spread (bps)", color: "var(--chart-1, var(--foreground))" },
+  bps: { label: t("dashboard.spreadUnit"), color: "var(--chart-1, var(--foreground))" },
 } satisfies ChartConfig;
 
 function plotData(points: ChartPoint[]) {
@@ -59,15 +60,15 @@ export function MarketChart({ series, onObservation }: {
   return (
     <Card aria-labelledby={titleId} className="min-w-0 gap-3 py-4 shadow-none sm:py-5">
       <CardHeader className="gap-1 px-4 sm:px-6">
-        <CardTitle><h2 id={titleId}>Net spread</h2></CardTitle>
-        <CardDescription>Best direction after base costs</CardDescription>
+        <CardTitle><h2 id={titleId}>{t("dashboard.spread")}</h2></CardTitle>
+        <CardDescription>{t("dashboard.bestDirection")}</CardDescription>
       </CardHeader>
       <CardContent className="min-w-0 px-4 sm:px-6">
-        <output aria-label="Selected net spread in basis points" className="flex items-baseline gap-2 text-muted-foreground">
+        <output aria-label={t("dashboard.selectedSpread")} className="flex items-baseline gap-2 text-muted-foreground">
           <span className="font-mono text-3xl font-semibold tabular-nums tracking-tight text-foreground">
             {numberLabel(point?.bps, 2, true)}
           </span>
-          <span className="text-xs">bps</span>
+          <span className="text-xs">{t("dashboard.basisPointsUnit")}</span>
         </output>
 
         {point ? (
@@ -106,7 +107,7 @@ export function MarketChart({ series, onObservation }: {
               <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeDasharray="4 4" strokeOpacity={0.5} />
               <ChartTooltip
                 cursor={false}
-                content={<ChartTooltipContent labelFormatter={(value) => "Observation #" + value} />}
+                content={<ChartTooltipContent labelFormatter={(value) => t("dashboard.observationId", { id: String(value) })} />}
               />
               <Line
                 dataKey="bps"
@@ -133,28 +134,28 @@ export function MarketChart({ series, onObservation }: {
           </ChartContainer>
         ) : (
           <p className="grid h-48 place-items-center text-center text-sm text-muted-foreground sm:h-52">
-            No valid quotes yet.
+            {t("dashboard.noQuotes")}
           </p>
         )}
       </CardContent>
       <CardFooter className="flex-wrap justify-between gap-2 px-4 sm:px-6">
-        <p className="text-xs text-muted-foreground">0 bps is break-even.</p>
+        <p className="text-xs text-muted-foreground">{t("dashboard.breakEven")}</p>
         {point && (
           <div className="flex flex-wrap items-center gap-1">
             <Button
-              type="button" variant="ghost" size="icon-sm" aria-label="Previous observation"
+              type="button" variant="ghost" size="icon-sm" aria-label={t("dashboard.previousObservation")}
               disabled={index === 0} onClick={() => choose(index - 1)}
             >
               <ChevronLeft />
             </Button>
             <Button
-              type="button" variant="ghost" size="icon-sm" aria-label="Next observation"
+              type="button" variant="ghost" size="icon-sm" aria-label={t("dashboard.nextObservation")}
               disabled={index === latest} onClick={() => choose(index + 1)}
             >
               <ChevronRight />
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => onObservation(point.observation)}>
-              Observation #{point.observation} <ArrowUpRight aria-hidden="true" />
+              {t("dashboard.observationId", { id: point.observation })} <ArrowUpRight aria-hidden="true" />
             </Button>
           </div>
         )}

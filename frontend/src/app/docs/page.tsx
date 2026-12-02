@@ -1,10 +1,11 @@
+import { t } from "@/i18n";
 import type { Metadata } from "next";
 import { DocsArticle } from "@/docs/article";
 import { parseSessionId } from "@/types";
 
 export const metadata: Metadata = {
-  title: "Docs",
-  description: "Run FlowShield, change paper trading settings in chat, and inspect the market evidence behind a decision.",
+  title: t("nav.docs"),
+  description: t("docs.metadataDescription"),
 };
 
 export default async function DocsPage({ searchParams }: {

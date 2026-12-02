@@ -1,3 +1,4 @@
+import { hasMessage, t } from "@/i18n";
 import { fetchJson } from "@/types";
 
 export interface RunInfo {
@@ -111,32 +112,7 @@ export function sendJson<T>(url: string, data: Record<string, unknown>) {
 }
 
 export function label(value: string) {
-  const labels: Record<string, string> = {
-    ai_ladder: "AI ladder",
-    baseline_ladder: "Baseline ladder",
-    fixed_100: "Fixed 100",
-    DEX_BUY: "Buy on HSKSwap",
-    DEX_SELL: "Sell on HSKSwap",
-    fixture: "Synthetic fixture",
-    live: "Public market feeds",
-    synthetic: "Synthetic fixture",
-    recorded: "Recorded markets",
-    CEX_HEDGE_PENDING: "CEX hedge pending",
-    DEX_CONFIRMED: "DEX confirmed",
-    DEX_PENDING: "DEX pending",
-    PAUSED_UNRESOLVED: "Paused, unresolved",
-    PAPER: "Paper",
-    REPLAY: "Replay",
-    max_notional: "Max order (USDT)",
-    max_loss: "Loss budget (USDT)",
-    assets: "Target assets",
-    cooldown_seconds: "Cooldown (seconds)",
-  };
-  return (
-    labels[value] ??
-    value
-      .replaceAll("_", " ")
-      .toLowerCase()
-      .replace(/^./, (c) => c.toUpperCase())
-  );
+  const key = `runs.label.${value}` as const;
+  if (hasMessage(key)) return t(key);
+  return value.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase());
 }

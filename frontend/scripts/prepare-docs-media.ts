@@ -26,7 +26,7 @@ function dimensions(bytes: Buffer, path: string) {
   throw new Error("Cannot read image dimensions from " + path);
 }
 
-for (const name of readdirSync("content/docs").sort()) {
+for (const name of readdirSync("content/docs", { recursive: true, encoding: "utf8" }).sort()) {
   if (!name.endsWith(".md")) continue;
   const tree = parser.parse(readFileSync(join("content/docs", name), "utf8"));
   visit(tree, "code", (node) => {

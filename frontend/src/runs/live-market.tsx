@@ -1,5 +1,6 @@
 "use client";
 
+import { t, locale } from "@/i18n";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, LoaderCircle, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,9 +25,9 @@ interface LiveQuote {
 }
 
 function checkedAt(value: number | null | undefined) {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return "Unavailable";
-  return (
-    new Intl.DateTimeFormat("en-GB", {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return t("runs.status.unavailable");
+  return t("runs.format.utcTime", {
+    time: new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
       year: "numeric",
       month: "short",
       day: "2-digit",
@@ -34,8 +35,9 @@ function checkedAt(value: number | null | undefined) {
       minute: "2-digit",
       second: "2-digit",
       timeZone: "UTC",
-    }).format(value) + " UTC"
-  );
+      hourCycle: "h23",
+    }).format(value),
+  });
 }
 
 export function BlockLink({ hash }: { hash?: string | null }) {
@@ -43,7 +45,7 @@ export function BlockLink({ hash }: { hash?: string | null }) {
   return (
     <Button variant="link" size="sm" className="w-fit px-0" asChild>
       <a href={"https://hsk.blockscout.com/block/" + hash} target="_blank" rel="noreferrer">
-        View block on HashKey Chain <ArrowUpRight />
+        {t("runs.market.blockLink")} <ArrowUpRight />
       </a>
     </Button>
   );
@@ -68,14 +70,14 @@ export function LiveMarket({ asset }: { asset: Asset }) {
       if (!active) return;
       request.abort();
       clearTimeout(retryTimer);
-      unavailable("No live quote arrived within 18 seconds.");
+      unavailable(t("runs.market.timeout"));
     }, 18000);
 
     async function check() {
       try {
         const quote = await fetchJson<LiveQuote>("/api/v3/market/" + asset, { signal: request.signal });
         if (!active || request.signal.aborted) return;
-        if (quote.asset !== asset) throw new Error("The source returned a different market.");
+        if (quote.asset !== asset) throw new Error(t("runs.market.wrongMarket"));
         lastCheck = quote.checked_ms;
         setResult(quote);
         if (quote.status === "pending" || quote.reason === "PROBE_IN_PROGRESS") {
@@ -87,7 +89,7 @@ export function LiveMarket({ asset }: { asset: Asset }) {
       } catch (error) {
         if (!active || request.signal.aborted) return;
         clearTimeout(deadline);
-        unavailable(error instanceof Error ? error.message : "The market feed is unavailable.");
+        unavailable(error instanceof Error ? error.message : t("runs.market.feedUnavailable"));
       }
     }
     void check();
@@ -100,7 +102,7 @@ export function LiveMarket({ asset }: { asset: Asset }) {
   }, [attempt, asset]);
 
   return (
-    <section aria-label={asset + " live market check"} className="grid min-w-0 gap-2">
+    <section aria-label={t("runs.market.region", { asset })} className="grid min-w-0 gap-2">
       <Button
         type="button"
         variant="outline"
@@ -114,43 +116,43 @@ export function LiveMarket({ asset }: { asset: Asset }) {
         }}
       >
         {busy ? <LoaderCircle className="motion-safe:animate-spin" /> : <Radio />}
-        {busy ? "Checking live market" : "Check live market"}
+        {busy ? t("runs.market.checking") : t("runs.market.check")}
       </Button>
       <div aria-live="polite" className="min-w-0">
         {busy && (
           <p role="status" className="text-xs text-muted-foreground">
-            Reading HSKSwap and HashKey Global{result?.checked_ms ? " / " + checkedAt(result.checked_ms) : "…"}
+            {result?.checked_ms ? t("runs.market.loadingAt", { time: checkedAt(result.checked_ms) }) : t("runs.market.loading")}
           </p>
         )}
         {!busy && result && (
           <div className="grid min-w-0 gap-2 rounded-lg border bg-muted/30 p-3">
             <h3 className="text-sm font-semibold">
-              {result.status === "ok" ? "Live market quote" : "Live market unavailable"}
+              {result.status === "ok" ? t("runs.market.liveQuote") : t("runs.market.unavailable")}
             </h3>
             <p className="text-xs text-muted-foreground">
-              HSKSwap and HashKey Global / Checked {checkedAt(result.checked_ms)}
+              {t("runs.market.checkedAt", { time: checkedAt(result.checked_ms) })}
             </p>
             {result.status === "ok" ? (
               <>
                 <p className="text-sm">
-                  Executable totals for {numberLabel(result.quantity, 10)} {asset}
+                  {t("runs.market.executableTotals", { quantity: numberLabel(result.quantity, 10), asset })}
                 </p>
-                <Table scrollLabel={asset + " live quote totals"}>
+                <Table scrollLabel={t("runs.market.table", { asset })}>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Venue</TableHead>
-                      <TableHead>Buy (USDT)</TableHead>
-                      <TableHead>Sell (USDT)</TableHead>
+                      <TableHead>{t("runs.market.venue")}</TableHead>
+                      <TableHead>{t("runs.market.buy")}</TableHead>
+                      <TableHead>{t("runs.market.sell")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     <TableRow>
-                      <TableCell>HSKSwap</TableCell>
+                      <TableCell>{t("runs.market.hskSwap")}</TableCell>
                       <TableCell>{numberLabel(result.dex_buy, 8)}</TableCell>
                       <TableCell>{numberLabel(result.dex_sell, 8)}</TableCell>
                     </TableRow>
                     <TableRow>
-                      <TableCell>HashKey Global</TableCell>
+                      <TableCell>{t("runs.market.global")}</TableCell>
                       <TableCell>{numberLabel(result.cex_buy, 8)}</TableCell>
                       <TableCell>{numberLabel(result.cex_sell, 8)}</TableCell>
                     </TableRow>
@@ -158,16 +160,16 @@ export function LiveMarket({ asset }: { asset: Asset }) {
                 </Table>
                 {result.block != null && (
                   <p className="text-xs text-muted-foreground">
-                    HashKey Chain block {numberLabel(result.block, 0)}
+                    {t("runs.market.block", { block: numberLabel(result.block, 0) })}
                   </p>
                 )}
                 <BlockLink hash={result.block_hash} />
               </>
             ) : (
-              <p className="text-sm">{result.reason ? label(result.reason) : "No executable quote available."}</p>
+              <p className="text-sm">{result.reason ? label(result.reason) : t("runs.market.noQuote")}</p>
             )}
             {result.book_ms != null && (
-              <p className="text-xs text-muted-foreground">Order book time {checkedAt(result.book_ms)}</p>
+              <p className="text-xs text-muted-foreground">{t("runs.market.bookTime", { time: checkedAt(result.book_ms) })}</p>
             )}
           </div>
         )}

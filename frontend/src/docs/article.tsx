@@ -1,10 +1,11 @@
+import { t } from "@/i18n";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ChevronDown } from "lucide-react";
 import { notFound } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
 import { SiteNav } from "@/site-nav";
-import { docsHref, guideGroups, guides } from "./guides";
+import { docsHref, guideGroupLabels, guideGroups, guides } from "./guides";
 import { getDocument, type DocHeading } from "./markdown";
 
 function GuideNav({ current, session, run }: { current: string; session?: string; run?: string }) {
@@ -17,11 +18,11 @@ function GuideNav({ current, session, run }: { current: string; session?: string
   );
 
   return (
-    <nav aria-label="Documentation navigation" className="grid gap-5">
+    <nav aria-label={t("docs.navigation")} className="grid gap-5">
       <div>{guideLink(overview)}</div>
       {guideGroups.map((group) => (
         <div key={group} className="grid gap-1.5">
-          <h2 className="px-3 text-xs font-semibold text-foreground">{group}</h2>
+          <h2 className="px-3 text-xs font-semibold text-foreground">{guideGroupLabels[group]}</h2>
           <ul>
             {guides.filter((guide) => guide.group === group).map((guide) => <li key={guide.slug}>{guideLink(guide)}</li>)}
           </ul>
@@ -64,7 +65,7 @@ export async function DocsArticle({ slug, session, run }: { slug: string; sessio
         <article className="fs-enter min-w-0 max-w-3xl">
           <details key={guide.slug} className="fs-disclosure group mb-5 rounded-lg border bg-card lg:hidden">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3.5 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-              Browse guides <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+              {t("docs.browse")} <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
             </summary>
             <div className="border-t px-2 py-3">
               <GuideNav current={guide.slug} session={session} run={run} />
@@ -73,8 +74,8 @@ export async function DocsArticle({ slug, session, run }: { slug: string; sessio
 
           <header className="space-y-3 border-b pb-6">
             {guide.slug !== "overview" && (
-              <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Link href={docsHref("overview", session, run)} className="rounded-sm hover:text-foreground hover:underline">Docs</Link>
+              <nav aria-label={t("docs.breadcrumb")} className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <Link href={docsHref("overview", session, run)} className="rounded-sm hover:text-foreground hover:underline">{t("nav.docs")}</Link>
                 <span aria-hidden="true">/</span>
                 <span aria-current="page" className="text-foreground">{guide.label}</span>
               </nav>
@@ -85,9 +86,9 @@ export async function DocsArticle({ slug, session, run }: { slug: string; sessio
 
           <details key={guide.slug + "-sections"} className="fs-disclosure group mt-5 rounded-lg border bg-card xl:hidden">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3.5 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-              On this page <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+              {t("docs.onThisPage")} <ChevronDown className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
             </summary>
-            <nav aria-label="Article sections" className="border-t p-2">
+            <nav aria-label={t("docs.sections")} className="border-t p-2">
               <SectionLinks headings={headings} />
             </nav>
           </details>
@@ -101,13 +102,13 @@ export async function DocsArticle({ slug, session, run }: { slug: string; sessio
             {content}
           </div>
 
-          <nav aria-label="Adjacent guides" className="mt-9 grid gap-3 border-t pt-6 sm:grid-cols-2">
+          <nav aria-label={t("docs.adjacent")} className="mt-9 grid gap-3 border-t pt-6 sm:grid-cols-2">
             {previous && (
               <Card className="gap-0 p-0 shadow-none">
                 <Link href={docsHref(previous.slug, session, run)} className="flex items-center gap-2 rounded-xl p-4 hover:bg-muted/70">
                   <ArrowLeft className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span className="grid gap-1">
-                    <span className="text-xs text-muted-foreground">Previous</span>
+                    <span className="text-xs text-muted-foreground">{t("docs.previous")}</span>
                     <span className="text-sm font-medium">{previous.label}</span>
                   </span>
                 </Link>
@@ -117,7 +118,7 @@ export async function DocsArticle({ slug, session, run }: { slug: string; sessio
               <Card className="gap-0 p-0 shadow-none sm:col-start-2">
                 <Link href={docsHref(next.slug, session, run)} className="flex items-center justify-between gap-2 rounded-xl p-4 hover:bg-muted/70">
                   <span className="grid gap-1">
-                    <span className="text-xs text-muted-foreground">Next</span>
+                    <span className="text-xs text-muted-foreground">{t("docs.next")}</span>
                     <span className="text-sm font-medium">{next.label}</span>
                   </span>
                   <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -128,8 +129,8 @@ export async function DocsArticle({ slug, session, run }: { slug: string; sessio
         </article>
 
         <aside className="fs-enter-late sticky top-[4.75rem] hidden max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-1 xl:block">
-          <nav aria-label="Article sections" className="grid gap-2">
-            <h2 className="px-2.5 text-sm font-semibold">On this page</h2>
+          <nav aria-label={t("docs.sections")} className="grid gap-2">
+            <h2 className="px-2.5 text-sm font-semibold">{t("docs.onThisPage")}</h2>
             <SectionLinks headings={headings} />
           </nav>
         </aside>

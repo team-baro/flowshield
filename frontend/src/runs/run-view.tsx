@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,9 +20,9 @@ import { label, runApi, sendJson, type Run, type RunInfo } from "./types";
 const LegacyWorkspace = dynamic(() => import("@/trading-workspace").then((module) => module.TradingWorkspace));
 
 const sections = [
-  { id: "overview", title: "Overview", icon: LayoutGrid },
-  { id: "strategies", title: "Strategy comparison", icon: ChartNoAxesCombined },
-  { id: "ledger", title: "Decision ledger", icon: ClipboardList },
+  { id: "overview", title: t("runs.navigation.overview"), icon: LayoutGrid },
+  { id: "strategies", title: t("runs.strategy.comparison"), icon: ChartNoAxesCombined },
+  { id: "ledger", title: t("runs.navigation.ledger"), icon: ClipboardList },
 ] as const;
 
 export function RunView({
@@ -61,7 +62,7 @@ export function RunView({
         const next = preferredRun(items);
         if (!next) {
           if (!chatInteracted.current) setLegacy(true);
-          else setError("No ETH or BTC session is available yet.");
+          else setError(t("runs.directory.noSession"));
           return;
         }
         setSelectedId(next);
@@ -70,7 +71,7 @@ export function RunView({
       .catch((cause) => {
         if (request.signal.aborted) return;
         if (cause instanceof ApiError && cause.status === 404 && !chatInteracted.current) setLegacy(true);
-        else setError(cause instanceof Error ? cause.message : "Market session unavailable.");
+        else setError(cause instanceof Error ? cause.message : t("runs.directory.unavailable"));
       });
     return () => request.abort();
   }, [id, retry]);
@@ -90,7 +91,7 @@ export function RunView({
         poll = next.status === "RUNNING";
       } catch (cause) {
         if (request.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "Market session unavailable.");
+        setError(cause instanceof Error ? cause.message : t("runs.directory.unavailable"));
       }
       if (poll && !request.signal.aborted) timer = setTimeout(() => void read(), 5000);
     }
@@ -108,11 +109,11 @@ export function RunView({
     setReplayError("");
     try {
       const next = await sendJson<{ id: string }>(path + "/replay", {});
-      if (!parseSessionId(next.id)) throw new Error("Unable to open the replay.");
+      if (!parseSessionId(next.id)) throw new Error(t("runs.replay.openFailed"));
       router.push("/dashboard?run=" + encodeURIComponent(next.id));
       setSheet(false);
     } catch (cause) {
-      setReplayError(cause instanceof Error ? cause.message : "Replay unavailable.");
+      setReplayError(cause instanceof Error ? cause.message : t("runs.replay.unavailable"));
     } finally {
       replayLock.current = false;
       setReplaying(false);
@@ -124,7 +125,7 @@ export function RunView({
   const menu = (
     <div className="flex h-full min-h-0 flex-col">
       <div className="grid flex-1 content-start gap-1 overflow-y-auto px-3 py-4">
-        <p className="mb-2 px-2 text-xs font-medium text-muted-foreground">Run dashboard</p>
+        <p className="mb-2 px-2 text-xs font-medium text-muted-foreground">{t("runs.navigation.dashboard")}</p>
         {sections.map(({ id: key, title, icon: Icon }) => {
           const active = view === "dashboard" && section === key;
           return (
@@ -143,25 +144,25 @@ export function RunView({
         <Button variant="ghost" size="sm" className="justify-start" asChild>
           <Link href={"/docs/dex-first-trading" + (id ? "?run=" + encodeURIComponent(id) : "")}>
             <BookOpen />
-            Run guide
+            {t("runs.navigation.guide")}
           </Link>
         </Button>
         {run && (
           <div className="mt-5 grid gap-3 border-t px-2 pt-4 text-xs">
             <dl className="grid gap-3">
               <div>
-                <dt className="text-muted-foreground">Market data</dt>
+                <dt className="text-muted-foreground">{t("runs.navigation.marketData")}</dt>
                 <dd className="mt-1">{label(run.source)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Execution</dt>
-                <dd className="mt-1">Paper trading</dd>
+                <dt className="text-muted-foreground">{t("runs.navigation.execution")}</dt>
+                <dd className="mt-1">{t("runs.navigation.paperTrading")}</dd>
               </div>
             </dl>
             {run.status === "COMPLETE" && (
               <Button size="sm" variant="outline" onClick={() => void replay()} disabled={replaying}>
                 <RotateCcw className={replaying ? "motion-safe:animate-spin" : ""} />
-                {replaying ? "Replaying…" : "Replay with settings"}
+                {replaying ? t("runs.replay.replaying") : t("runs.replay.withSettings")}
               </Button>
             )}
             {replayError && <p role="alert">{replayError}</p>}
@@ -186,7 +187,7 @@ export function RunView({
               size="icon"
               variant="ghost"
               className="lg:hidden"
-              aria-label="Open run navigation"
+              aria-label={t("runs.navigation.open")}
               aria-expanded={sheet}
               onClick={() => setSheet(true)}
             >
@@ -198,7 +199,7 @@ export function RunView({
               className="hidden lg:inline-flex"
               aria-controls="run-sidebar"
               aria-expanded={sidebar}
-              aria-label={sidebar ? "Collapse sidebar" : "Expand sidebar"}
+              aria-label={sidebar ? t("runs.navigation.collapse") : t("runs.navigation.expand")}
               onClick={() => setSidebar((v) => !v)}
             >
               <PanelLeft />
@@ -208,7 +209,7 @@ export function RunView({
         trailing={
           run && (
             <Badge variant="outline" className="hidden sm:inline-flex">
-              {label(run.mode)} / {label(run.status)}
+              {t("runs.navigation.modeStatus", { mode: label(run.mode), status: label(run.status) })}
             </Badge>
           )
         }
@@ -217,7 +218,7 @@ export function RunView({
         {sidebar && (
           <aside
             id="run-sidebar"
-            aria-label="Run navigation"
+            aria-label={t("runs.navigation.label")}
             className="hidden w-56 shrink-0 border-r bg-sidebar lg:block"
           >
             {menu}
@@ -226,7 +227,7 @@ export function RunView({
         <Sheet open={sheet} onOpenChange={setSheet}>
           <SheetContent side="left" className="w-72 gap-0">
             <SheetHeader>
-              <SheetTitle>Market session</SheetTitle>
+              <SheetTitle>{t("runs.directory.session")}</SheetTitle>
               <SheetDescription className="break-all">{id}</SheetDescription>
             </SheetHeader>
             {menu}
@@ -237,9 +238,9 @@ export function RunView({
             <div role="alert" className="flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm">
               {error}
               <Button size="sm" variant="outline" onClick={refresh}>
-                Retry
+                {t("runs.retry")}
               </Button>
-              {!id && <Button size="sm" variant="link" asChild><Link href="/?legacy=1">Open HSK workspace</Link></Button>}
+              {!id && <Button size="sm" variant="link" asChild><Link href="/?legacy=1">{t("runs.navigation.openLegacy")}</Link></Button>}
             </div>
           )}
           {view === "chat" ? (
@@ -253,7 +254,7 @@ export function RunView({
             />
           ) : !run ? (
             !error && (
-              <div role="status" aria-label="Opening market session" className="m-auto w-full max-w-2xl px-4">
+              <div role="status" aria-label={t("runs.directory.openingMarket")} className="m-auto w-full max-w-2xl px-4">
                 <Skeleton className="mx-auto h-8 w-48" />
                 <Skeleton className="mt-5 h-14 w-full" />
               </div>
@@ -263,7 +264,7 @@ export function RunView({
               <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-6 sm:px-8 sm:py-9">
                 <header>
                   <div className="mb-2 flex flex-wrap gap-2">
-                    <Badge variant="secondary">Paper trading</Badge>
+                    <Badge variant="secondary">{t("runs.navigation.paperTrading")}</Badge>
                     <Badge variant="outline">{label(run.mode)}</Badge>
                   </div>
                   <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -273,7 +274,7 @@ export function RunView({
                 </header>
                 <Button asChild variant="outline" size="sm" className="w-fit">
                   <a download={"flowshield-" + run.id + "-results.json"} href={path + "/results"}>
-                    Download results
+                    {t("runs.results.download")}
                   </a>
                 </Button>
                 <RunEvidence

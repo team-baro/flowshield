@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { lazy, Suspense, useState } from "react";
 import Link from "next/link";
 import { MarketPicker } from "./runs/run-directory";
@@ -22,9 +23,9 @@ import {
 
 const MarketChart = lazy(() => import("./chart").then((module) => ({ default: module.MarketChart })));
 const sections = [
-  { id: "overview", label: "Overview", icon: LayoutGrid },
-  { id: "strategies", label: "Strategies", icon: ChartNoAxesCombined },
-  { id: "ledger", label: "Decision ledger", icon: ClipboardList },
+  { id: "overview", label: t("dashboard.overview"), icon: LayoutGrid },
+  { id: "strategies", label: t("dashboard.strategies"), icon: ChartNoAxesCombined },
+  { id: "ledger", label: t("dashboard.ledger"), icon: ClipboardList },
 ] as const;
 
 export type DashboardSection = (typeof sections)[number]["id"];
@@ -43,7 +44,7 @@ function DashboardLinks({ section, requested, onNavigate }: {
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label="Dashboard sections" className="grid gap-1">
+    <nav aria-label={t("dashboard.sections")} className="grid gap-1">
       {sections.map(({ id, label, icon: Icon }) => (
         <Button key={id} asChild variant={section === id ? "secondary" : "ghost"} size="sm"
           className="fs-interactive h-9 justify-start gap-2.5 px-2.5 text-sm">
@@ -59,14 +60,14 @@ function DashboardLinks({ section, requested, onNavigate }: {
 
 function Summary({ session }: { session: Session }) {
   const stats = [
-    { label: "Valid observations", value: numberLabel(session.observed, 0) },
-    { label: "Rejected observations", value: numberLabel(session.rejected, 0) },
-    { label: "Quote size", value: numberLabel(session.quantity, 4), unit: "HSK" },
-    { label: "Last observation", value: timeLabel(session.last_ms), unit: "KST" },
+    { label: t("dashboard.validObservations"), value: numberLabel(session.observed, 0) },
+    { label: t("dashboard.rejectedObservations"), value: numberLabel(session.rejected, 0) },
+    { label: t("dashboard.quoteSize"), value: numberLabel(session.quantity, 4), unit: "HSK" },
+    { label: t("dashboard.lastObservation"), value: timeLabel(session.last_ms), unit: "KST" },
   ];
   return (
     <Card className="overflow-hidden py-0 shadow-none">
-      <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4" aria-label="Session metrics">
+      <dl className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4" aria-label={t("dashboard.metrics")}>
         {stats.map(({ label, value, unit }) => (
           <div key={label} className="min-w-0 bg-card px-3.5 py-3.5 sm:px-5 sm:py-4">
             <dt className="mb-1.5 text-xs font-medium leading-snug text-muted-foreground">{label}</dt>
@@ -84,17 +85,17 @@ function Summary({ session }: { session: Session }) {
 function SessionDetails({ session, onEvidence }: { session: Session; onEvidence: OpenEvidence }) {
   const market = session.latest_market;
   const facts = [
-    ["Quote venues", "HSKSwap / Gate"],
-    ["Observation interval", session.poll_seconds + " s"],
-    ["Position size", numberLabel(session.notional, 4) + " USDT"],
-    ["Loss budget", numberLabel(session.max_loss, 4) + " USDT"],
+    [t("dashboard.quoteVenues"), t("dashboard.venuePair")],
+    [t("dashboard.observationInterval"), t("dashboard.secondsValue", { value: session.poll_seconds })],
+    [t("dashboard.positionSize"), t("dashboard.amountUnit", { value: numberLabel(session.notional, 4), unit: "USDT" })],
+    [t("dashboard.lossBudget"), t("dashboard.amountUnit", { value: numberLabel(session.max_loss, 4), unit: "USDT" })],
   ];
-  if (session.market.chain_id) facts.push(["Chain ID", String(session.market.chain_id)]);
+  if (session.market.chain_id) facts.push([t("dashboard.chainId"), String(session.market.chain_id)]);
   return (
     <Card className="min-w-0 gap-4 p-4 shadow-none sm:p-5">
       <CardHeader className="gap-1 p-0">
-        <CardTitle><h2>Session setup</h2></CardTitle>
-        <CardDescription>Recorded settings for this paper session.</CardDescription>
+        <CardTitle><h2>{t("dashboard.sessionSetup")}</h2></CardTitle>
+        <CardDescription>{t("dashboard.setupDetails")}</CardDescription>
       </CardHeader>
       <dl className="divide-y">
         {facts.map(([label, value]) => (
@@ -105,14 +106,14 @@ function SessionDetails({ session, onEvidence }: { session: Session; onEvidence:
         ))}
       </dl>
       <div className="grid gap-1 rounded-md border bg-muted/30 p-3">
-        <p className="text-xs font-medium">Latest market record</p>
+        <p className="text-xs font-medium">{t("dashboard.latestMarketRecord")}</p>
         <p className="text-xs text-muted-foreground">
-          {market ? (market.reason ? REASONS[market.reason] ?? market.reason : eventLabel(market)) : "Awaiting market data."}
+          {market ? (market.reason ? REASONS[market.reason] ?? market.reason : eventLabel(market)) : t("dashboard.awaitingMarket")}
         </p>
         {market?.observation != null && (
           <Button variant="link" size="xs" className="w-fit px-0 font-mono"
             onClick={() => onEvidence({ kind: "observation", id: market.observation! })}>
-            Observation #{market.observation} <ArrowUpRight aria-hidden="true" />
+            {t("dashboard.observationId", { id: market.observation })} <ArrowUpRight aria-hidden="true" />
           </Button>
         )}
       </div>
@@ -122,42 +123,42 @@ function SessionDetails({ session, onEvidence }: { session: Session; onEvidence:
 
 function strategyReason(account: Account) {
   const top = Object.entries(account.reasons).sort((left, right) => right[1] - left[1])[0];
-  return top ? (REASONS[top[0]] ?? top[0]) + " (" + top[1] + ")" : "—";
+  return top ? t("dashboard.reasonCount", { reason: REASONS[top[0]] ?? top[0], count: top[1] }) : "—";
 }
 
 function StrategyTable({ accounts, onEvidence }: { accounts: Account[]; onEvidence: OpenEvidence }) {
   const ordered = [...accounts].sort((left, right) => right.threshold - left.threshold);
-  if (!ordered.length) return <p className="border-t px-5 py-6 text-sm text-muted-foreground">No strategy accounts for this cost model.</p>;
+  if (!ordered.length) return <p className="border-t px-5 py-6 text-sm text-muted-foreground">{t("dashboard.noStrategyAccounts")}</p>;
 
   return (
     <>
       <div className="hidden xl:block">
-        <Table className="min-w-[46rem]" scrollLabel="Strategy accounts">
+        <Table className="min-w-[46rem]" scrollLabel={t("dashboard.strategyAccounts")}>
           <TableHeader className="border-t bg-muted/40">
             <TableRow>
-              <TableHead scope="col" className="pl-5">Strategy</TableHead>
-              <TableHead scope="col" className="text-right">Threshold</TableHead>
-              <TableHead scope="col" className="text-right">Signals / fills</TableHead>
-              <TableHead scope="col" className="text-right">Volume</TableHead>
-              <TableHead scope="col" className="text-right">Net P&L</TableHead>
-              <TableHead scope="col" className="text-right">Loss used</TableHead>
-              <TableHead scope="col" className="pl-4">Top rejection</TableHead>
-              <TableHead scope="col" aria-label="Balances" />
+              <TableHead scope="col" className="pl-5">{t("dashboard.strategy")}</TableHead>
+              <TableHead scope="col" className="text-right">{t("dashboard.threshold")}</TableHead>
+              <TableHead scope="col" className="text-right">{t("dashboard.signalsFills")}</TableHead>
+              <TableHead scope="col" className="text-right">{t("dashboard.volume")}</TableHead>
+              <TableHead scope="col" className="text-right">{t("dashboard.netPnl")}</TableHead>
+              <TableHead scope="col" className="text-right">{t("dashboard.lossUsed")}</TableHead>
+              <TableHead scope="col" className="pl-4">{t("dashboard.topRejection")}</TableHead>
+              <TableHead scope="col" aria-label={t("dashboard.balances")} />
             </TableRow>
           </TableHeader>
           <TableBody>
             {ordered.map((account) => (
               <TableRow key={account.id}>
                 <TableCell className="pl-5 font-medium">{POLICY_LABELS[account.policy] ?? account.policy}</TableCell>
-                <TableCell className="text-right font-mono text-xs">{numberLabel(account.threshold, 0, true)} bps</TableCell>
-                <TableCell className="text-right font-mono text-xs">{account.signals} / {account.count}</TableCell>
+                <TableCell className="text-right font-mono text-xs">{t("dashboard.basisPointsValue", { value: numberLabel(account.threshold, 0, true) })}</TableCell>
+                <TableCell className="text-right font-mono text-xs">{t("dashboard.signalFillCount", { signals: account.signals, fills: account.count })}</TableCell>
                 <TableCell className="text-right font-mono text-xs">{numberLabel(account.volume, 2)}</TableCell>
                 <TableCell className="text-right font-mono text-xs font-semibold">{numberLabel(account.balances ? account.net : null, 4, true)}</TableCell>
                 <TableCell className="text-right font-mono text-xs">{numberLabel(account.loss)}</TableCell>
                 <TableCell className="pl-4 text-xs text-muted-foreground">{strategyReason(account)}</TableCell>
                 <TableCell className="pr-4 text-right">
                   <Button variant="ghost" size="sm" onClick={() => onEvidence({ kind: "account", account })}>
-                    Balances <ArrowUpRight aria-hidden="true" />
+                    {t("dashboard.balances")} <ArrowUpRight aria-hidden="true" />
                   </Button>
                 </TableCell>
               </TableRow>
@@ -170,14 +171,14 @@ function StrategyTable({ accounts, onEvidence }: { accounts: Account[]; onEviden
           <li key={account.id} className="min-w-0 bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <h3 className="text-sm font-semibold">{POLICY_LABELS[account.policy] ?? account.policy}</h3>
-              <Badge variant="outline" className="font-mono">{numberLabel(account.threshold, 0, true)} bps</Badge>
+              <Badge variant="outline" className="font-mono">{t("dashboard.basisPointsValue", { value: numberLabel(account.threshold, 0, true) })}</Badge>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-2 gap-y-2">
               {[
-                ["Net P&L", numberLabel(account.balances ? account.net : null, 4, true)],
-                ["Signals / fills", account.signals + " / " + account.count],
-                ["Volume", numberLabel(account.volume, 2)],
-                ["Loss used", numberLabel(account.loss)],
+                [t("dashboard.netPnl"), numberLabel(account.balances ? account.net : null, 4, true)],
+                [t("dashboard.signalsFills"), t("dashboard.signalFillCount", { signals: account.signals, fills: account.count })],
+                [t("dashboard.volume"), numberLabel(account.volume, 2)],
+                [t("dashboard.lossUsed"), numberLabel(account.loss)],
               ].map(([label, value]) => (
                 <div key={label} className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -185,9 +186,9 @@ function StrategyTable({ accounts, onEvidence }: { accounts: Account[]; onEviden
                 </div>
               ))}
             </dl>
-            <p className="mt-3 break-words text-xs text-muted-foreground">Top rejection: {strategyReason(account)}</p>
+            <p className="mt-3 break-words text-xs text-muted-foreground">{t("dashboard.topRejectionReason", { reason: strategyReason(account) })}</p>
             <Button variant="link" size="sm" className="mt-1 px-0" onClick={() => onEvidence({ kind: "account", account })}>
-              Balances <ArrowUpRight aria-hidden="true" />
+              {t("dashboard.balances")} <ArrowUpRight aria-hidden="true" />
             </Button>
           </li>
         ))}
@@ -202,12 +203,12 @@ function Strategies({ accounts, onEvidence }: { accounts: Account[]; onEvidence:
       <Tabs defaultValue="base" className="min-w-0 gap-0">
         <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
           <div className="grid gap-1">
-            <CardTitle><h2>Strategy accounts</h2></CardTitle>
-            <CardDescription>Independent paper accounts. Amounts in USDT.</CardDescription>
+            <CardTitle><h2>{t("dashboard.strategyAccounts")}</h2></CardTitle>
+            <CardDescription>{t("dashboard.strategyDetails")}</CardDescription>
           </div>
-          <TabsList variant="sliding" aria-label="Cost model">
-            <TabsTrigger value="base" className="fs-interactive">Base costs</TabsTrigger>
-            <TabsTrigger value="stress" className="fs-interactive">Stress costs</TabsTrigger>
+          <TabsList variant="sliding" aria-label={t("dashboard.costModel")}>
+            <TabsTrigger value="base" className="fs-interactive">{t("dashboard.baseCosts")}</TabsTrigger>
+            <TabsTrigger value="stress" className="fs-interactive">{t("dashboard.stressCosts")}</TabsTrigger>
           </TabsList>
         </CardHeader>
         <TabsContent value="base" className="fs-enter"><StrategyTable accounts={accounts.filter((item) => item.cost === "base")} onEvidence={onEvidence} /></TabsContent>
@@ -218,22 +219,22 @@ function Strategies({ accounts, onEvidence }: { accounts: Account[]; onEvidence:
 }
 
 const filters = {
-  decisions: { label: "Decisions", matches: (item: LedgerEvent) => item.kind !== "REJECTED" && item.kind !== "MARKET_OBSERVED" },
-  fills: { label: "Paper fills", matches: (item: LedgerEvent) => item.kind === "PAIRED_FILL" },
-  rejected: { label: "Rejections", matches: (item: LedgerEvent) => item.kind === "REJECTED" || item.kind === "MARKET_REJECTED" },
-  all: { label: "All loaded events", matches: () => true },
+  decisions: { label: t("dashboard.decisions"), matches: (item: LedgerEvent) => item.kind !== "REJECTED" && item.kind !== "MARKET_OBSERVED" },
+  fills: { label: t("dashboard.paperFills"), matches: (item: LedgerEvent) => item.kind === "PAIRED_FILL" },
+  rejected: { label: t("dashboard.rejections"), matches: (item: LedgerEvent) => item.kind === "REJECTED" || item.kind === "MARKET_REJECTED" },
+  all: { label: t("dashboard.allEvents"), matches: () => true },
 } as const;
 
 function EvidenceLinks({ event, onEvidence }: { event: LedgerEvent; onEvidence: OpenEvidence }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {event.observation != null && (
-        <Button variant="ghost" size="xs" className="font-mono" aria-label={"Observation #" + event.observation}
+        <Button variant="ghost" size="xs" className="font-mono" aria-label={t("dashboard.observationId", { id: event.observation })}
           onClick={() => onEvidence({ kind: "observation", id: event.observation! })}>
-          Quote #{event.observation}
+          {t("dashboard.quoteId", { id: event.observation })}
         </Button>
       )}
-      <Button variant="outline" size="xs" className="font-mono" aria-label={"Ledger record #" + event.id}
+      <Button variant="outline" size="xs" className="font-mono" aria-label={t("dashboard.recordId", { id: event.id })}
         onClick={() => onEvidence({ kind: "event", id: event.id })}>
         #{event.id} <ArrowUpRight aria-hidden="true" />
       </Button>
@@ -256,11 +257,11 @@ function Ledger({ events, onEvidence, compact = false, href }: {
     <Card className="gap-0 py-0 shadow-none">
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <div className="grid gap-1">
-          <CardTitle><h2>{compact ? "Recent decisions" : "Ledger records"}</h2></CardTitle>
-          {!compact && <CardDescription>Inspect which market observations informed each decision.</CardDescription>}
+          <CardTitle><h2>{compact ? t("dashboard.recentDecisions") : t("dashboard.ledgerRecords")}</h2></CardTitle>
+          {!compact && <CardDescription>{t("dashboard.ledgerDetails")}</CardDescription>}
         </div>
         {compact && href ? (
-          <Button asChild variant="ghost" size="sm"><Link href={href}>Open ledger <ArrowRight aria-hidden="true" /></Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link href={href}>{t("dashboard.openLedger")} <ArrowRight aria-hidden="true" /></Link></Button>
         ) : (
           <Select value={filter} onValueChange={(key) => {
             if (Object.hasOwn(filters, key)) {
@@ -268,7 +269,7 @@ function Ledger({ events, onEvidence, compact = false, href }: {
               setLimit(12);
             }
           }}>
-            <SelectTrigger aria-label="Filter ledger records"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={t("dashboard.filterLedger")}><SelectValue /></SelectTrigger>
             <SelectContent>
               {Object.entries(filters).map(([key, value]) => <SelectItem key={key} value={key}>{value.label}</SelectItem>)}
             </SelectContent>
@@ -287,12 +288,12 @@ function Ledger({ events, onEvidence, compact = false, href }: {
             </li>
           ))}
         </ul>
-      ) : <p className="border-t px-5 py-5 text-sm text-muted-foreground">{events.length ? "No records match this filter." : "No decisions recorded yet."}</p>}
+      ) : <p className="border-t px-5 py-5 text-sm text-muted-foreground">{events.length ? t("dashboard.noMatches") : t("dashboard.noDecisions")}</p>}
       {!compact && matches.length > 0 && (
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-5">
-          <span className="text-xs text-muted-foreground">Showing {rows.length} of {matches.length} loaded records</span>
+          <span className="text-xs text-muted-foreground">{t("dashboard.loadedCount", { shown: rows.length, total: matches.length })}</span>
           {rows.length < matches.length && (
-            <Button variant="outline" size="sm" onClick={() => setLimit((current) => current + 12)}>Show more</Button>
+            <Button variant="outline" size="sm" onClick={() => setLimit((current) => current + 12)}>{t("dashboard.showMore")}</Button>
           )}
         </footer>
       )}
@@ -310,7 +311,7 @@ function Overview({ dashboard, events, onEvidence, requested }: {
     <>
       <Summary session={dashboard.session} />
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.75fr)_minmax(12rem,1fr)] xl:grid-cols-[minmax(0,2.3fr)_minmax(15rem,1fr)]">
-        <Suspense fallback={<Skeleton className="h-80 w-full" aria-label="Loading chart" />}>
+        <Suspense fallback={<Skeleton className="h-80 w-full" aria-label={t("dashboard.loadingChart")} />}>
           <MarketChart key={dashboard.session.id} series={dashboard.series}
             onObservation={(id) => onEvidence({ kind: "observation", id })} />
         </Suspense>
@@ -322,9 +323,9 @@ function Overview({ dashboard, events, onEvidence, requested }: {
 }
 
 const headings = {
-  overview: { title: "Market dashboard", description: "HSK / USDT across HSKSwap and Gate" },
-  strategies: { title: "Strategies", description: "Compare thresholds, paper fills, and balances by cost model." },
-  ledger: { title: "Decision ledger", description: "Review paper fills, rejections, and source observations." },
+  overview: { title: t("dashboard.marketTitle"), description: t("dashboard.marketPair") },
+  strategies: { title: t("dashboard.strategies"), description: t("dashboard.strategySubtitle") },
+  ledger: { title: t("dashboard.ledger"), description: t("dashboard.ledgerSubtitle") },
 };
 
 export function DashboardView({ requested, section = "overview" }: { requested?: string; section?: DashboardSection }) {
@@ -342,14 +343,14 @@ export function DashboardView({ requested, section = "overview" }: { requested?:
         leading={
           <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Dashboard navigation" title="Dashboard navigation">
+              <Button variant="ghost" size="icon" className="lg:hidden" aria-label={t("dashboard.navigation")} title={t("dashboard.navigation")}>
                 <PanelLeft aria-hidden="true" />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[min(18rem,calc(100vw-2rem))] motion-reduce:animate-none">
               <SheetHeader>
-                <SheetTitle>Dashboard navigation</SheetTitle>
-                <SheetDescription>Choose a view or market session.</SheetDescription>
+                <SheetTitle>{t("dashboard.navigation")}</SheetTitle>
+                <SheetDescription>{t("dashboard.chooseView")}</SheetDescription>
               </SheetHeader>
               <div className="grid gap-5 px-4">
                 <DashboardLinks section={section} requested={requested} onNavigate={() => setNavigationOpen(false)} />
@@ -361,7 +362,7 @@ export function DashboardView({ requested, section = "overview" }: { requested?:
       <div className="mx-auto grid min-h-[calc(100dvh-3.5rem)] max-w-[100rem] grid-cols-1 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] self-start overflow-y-auto border-r bg-card lg:flex lg:flex-col">
           <div className="grid gap-3 px-3.5 pt-7">
-            <p className="px-2.5 text-xs font-semibold text-muted-foreground">Market operations</p>
+            <p className="px-2.5 text-xs font-semibold text-muted-foreground">{t("dashboard.marketOperations")}</p>
             <DashboardLinks section={section} requested={requested} />
           </div>
           <div className="mt-auto border-t p-4">{sessionSelect}</div>
@@ -385,7 +386,7 @@ export function DashboardView({ requested, section = "overview" }: { requested?:
           {problem && session && (
             <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted px-4 py-2 text-sm">
               <span>{problem}</span>
-              <Button variant="outline" size="sm" onClick={() => void refresh()}><RefreshCw aria-hidden="true" /> Retry</Button>
+              <Button variant="outline" size="sm" onClick={() => void refresh()}><RefreshCw aria-hidden="true" /> {t("dashboard.retry")}</Button>
             </div>
           )}
           {dashboard && session ? (
@@ -396,24 +397,24 @@ export function DashboardView({ requested, section = "overview" }: { requested?:
                 {section === "ledger" && <Ledger events={events} onEvidence={setEvidence} />}
               </div>
               <footer className="fs-enter-late mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-                <p className="min-w-0 break-all font-mono text-xs text-muted-foreground">Session {session.id}</p>
+                <p className="min-w-0 break-all font-mono text-xs text-muted-foreground">{t("dashboard.sessionId", { id: session.id })}</p>
                 <Button asChild variant="outline" size="sm">
-                  <a href={sessionPath(session.id) + "/export"} download><ArrowDownToLine aria-hidden="true" /> Export session</a>
+                  <a href={sessionPath(session.id) + "/export"} download><ArrowDownToLine aria-hidden="true" /> {t("dashboard.exportSession")}</a>
                 </Button>
               </footer>
               <EvidenceDialog sessionId={session.id} target={evidence} onTargetChange={setEvidence} />
             </>
           ) : loading ? (
-            <section className="grid gap-4" aria-busy="true" aria-label="Loading market dashboard">
+            <section className="grid gap-4" aria-busy="true" aria-label={t("dashboard.loadingDashboard")}>
               <Skeleton className="h-24" /><Skeleton className="h-72" />
             </section>
           ) : (
             <Card className="items-start gap-3 p-5 shadow-none sm:p-6">
-              <h2 className="text-lg font-semibold">{problem ? "Market data unavailable" : "No market session available"}</h2>
-              <p className="text-sm text-muted-foreground">{problem ?? "Start a paper session or replay the synthetic demo."}</p>
+              <h2 className="text-lg font-semibold">{problem ? t("dashboard.unavailable") : t("dashboard.noSession")}</h2>
+              <p className="text-sm text-muted-foreground">{problem ?? t("dashboard.emptyHelp")}</p>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void refresh()} size="sm"><RefreshCw aria-hidden="true" /> Try again</Button>
-                {requested && <Button asChild variant="outline" size="sm"><Link href={hrefFor(section)}>Open latest session</Link></Button>}
+                <Button onClick={() => void refresh()} size="sm"><RefreshCw aria-hidden="true" /> {t("dashboard.tryAgain")}</Button>
+                {requested && <Button asChild variant="outline" size="sm"><Link href={hrefFor(section)}>{t("dashboard.openLatest")}</Link></Button>}
               </div>
             </Card>
           )}

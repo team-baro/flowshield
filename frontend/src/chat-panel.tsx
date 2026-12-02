@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { ArrowUp, ArrowUpRight, Check, CircleAlert, Clock3, Gauge, LineChart, LoaderCircle, Wallet, Waves } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
@@ -29,26 +30,26 @@ type MessageProps = {
 const replyLayout = "grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-2.5 sm:gap-3.5";
 
 const pendingLabels: Record<NonNullable<ChatState["sending"]>["phase"], string> = {
-  opening: "Opening conversation",
-  answering: "Preparing reply",
-  retrying: "Retrying reply",
+  opening: t("workspace.pending.opening"),
+  answering: t("workspace.pending.answering"),
+  retrying: t("workspace.pending.retrying"),
 };
 
 const prompts = [
-  { title: "Positions and P&L", prompt: "Show my positions and P&L", icon: Wallet },
-  { title: "Explain a rejection", prompt: "Why was a trade rejected?", icon: CircleAlert },
-  { title: "Compare strategies", prompt: "Compare strategies", icon: LineChart },
-  { title: "Trading settings", prompt: "Show current trading settings", icon: Gauge },
+  { title: t("workspace.prompt.positionsTitle"), prompt: t("workspace.prompt.positions"), icon: Wallet },
+  { title: t("workspace.prompt.rejectionTitle"), prompt: t("workspace.prompt.rejection"), icon: CircleAlert },
+  { title: t("workspace.prompt.compare"), prompt: t("workspace.prompt.compare"), icon: LineChart },
+  { title: t("workspace.prompt.settingsTitle"), prompt: t("workspace.prompt.settings"), icon: Gauge },
 ];
 
 const settingLabels: Record<string, string> = {
-  notional: "Position size", trade_cooldown_seconds: "Trade cooldown", poll_seconds: "Market polling",
-  max_loss: "Loss budget", enabled: "HSK trading",
+  notional: t("workspace.settings.size"), trade_cooldown_seconds: t("workspace.settings.cooldown"), poll_seconds: t("workspace.settings.polling"),
+  max_loss: t("workspace.settings.budget"), enabled: t("workspace.settings.hsk"),
 };
 
 function settingValue(key: string, value: unknown) {
-  if (typeof value === "boolean") return value ? "Enabled" : "Disabled";
-  return String(value) + (key.endsWith("seconds") ? " s" : " USDT");
+  if (typeof value === "boolean") return value ? t("workspace.settings.enabled") : t("workspace.settings.disabled");
+  return key.endsWith("seconds") ? t("workspace.unit.secondsShort", { value: String(value) }) : t("workspace.unit.usdtValue", { value: String(value) });
 }
 
 function ProposalCard({ proposal, dashboard, onApplied }: {
@@ -73,7 +74,7 @@ function ProposalCard({ proposal, dashboard, onApplied }: {
       setVersion(result.version);
       onApplied();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save trading settings.");
+      setError(cause instanceof Error ? cause.message : t("workspace.settings.saveError"));
     } finally {
       setBusy(false);
     }
@@ -82,8 +83,8 @@ function ProposalCard({ proposal, dashboard, onApplied }: {
   return (
     <Card className="mt-4 gap-3 p-4 shadow-none sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Review settings change</h3>
-        <Badge variant="outline">{applied != null ? "Applied" : stale ? "Expired" : "Awaiting confirmation"}</Badge>
+        <h3 className="text-sm font-semibold">{t("workspace.settings.review")}</h3>
+        <Badge variant="outline">{applied != null ? t("workspace.settings.applied") : stale ? t("workspace.settings.expired") : t("workspace.settings.awaiting")}</Badge>
       </div>
       <dl className="divide-y rounded-md border">
         {Object.entries(proposal.changes).map(([key, value]) => (
@@ -94,12 +95,12 @@ function ProposalCard({ proposal, dashboard, onApplied }: {
         ))}
       </dl>
       {applied != null ? (
-        <p role="status" className="flex items-center gap-2 text-sm"><Check size={15} aria-hidden="true" /> Settings saved as v{applied}.</p>
+        <p role="status" className="flex items-center gap-2 text-sm"><Check size={15} aria-hidden="true" /> {t("workspace.settings.saved", { version: applied })}</p>
       ) : stale ? (
-        <p className="text-sm text-muted-foreground">A newer settings version exists. Ask for a fresh proposal.</p>
+        <p className="text-sm text-muted-foreground">{t("workspace.settings.stale")}</p>
       ) : (
         <Button type="button" size="sm" className="w-fit" onClick={() => void confirm()} disabled={busy}>
-          {busy ? "Saving..." : "Confirm change"}
+          {busy ? t("workspace.settings.saving") : t("workspace.settings.confirm")}
         </Button>
       )}
       {error && <p role="alert" className="text-sm">{error}</p>}
@@ -114,18 +115,18 @@ function PositionSnapshot({ account, timestamp, onEvidence }: {
     <Card className="mt-4 gap-3 p-4 shadow-none sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">Latest paper position</h3>
+          <h3 className="text-sm font-semibold">{t("workspace.position.latest")}</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {account.cost === "stress" ? "Stress costs" : "Base costs"} / {POLICY_LABELS[account.policy] ?? account.policy}
+            {t("workspace.position.costPolicy", { cost: account.cost === "stress" ? t("workspace.cost.stress") : t("workspace.cost.base"), policy: POLICY_LABELS[account.policy] ?? account.policy })}
           </p>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => onEvidence({ kind: "account", account })}>Balances <ArrowUpRight aria-hidden="true" /></Button>
+        <Button variant="ghost" size="sm" onClick={() => onEvidence({ kind: "account", account })}>{t("workspace.position.balances")} <ArrowUpRight aria-hidden="true" /></Button>
       </div>
       <dl className="grid grid-cols-3 gap-3 border-t pt-3 text-xs">
         {[
-          { label: "Net P&L (USDT)", value: numberLabel(account.excess_pnl, 4, true) },
-          { label: "HSKSwap (WHSK)", value: numberLabel(account.balances?.dex_base, 4) },
-          { label: "Gate (HSK)", value: numberLabel(account.balances?.cex_base, 4) },
+          { label: t("workspace.position.netLabel"), value: numberLabel(account.excess_pnl, 4, true) },
+          { label: t("workspace.position.hskSwap"), value: numberLabel(account.balances?.dex_base, 4) },
+          { label: t("workspace.position.gate"), value: numberLabel(account.balances?.cex_base, 4) },
         ].map(({ label, value }) => (
           <div key={label} className="min-w-0">
             <dt className="text-muted-foreground">{label}</dt>
@@ -135,7 +136,7 @@ function PositionSnapshot({ account, timestamp, onEvidence }: {
       </dl>
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Clock3 size={13} aria-hidden="true" />
-        {timestamp ? "Last observation " + timeLabel(timestamp) + " KST" : "Waiting for a valid observation"}
+        {timestamp ? t("workspace.market.lastObservation", { time: timeLabel(timestamp) }) : t("workspace.market.waitingForObservation")}
       </p>
     </Card>
   );
@@ -164,7 +165,7 @@ function AssistantMessage({ message, reveal, dashboard, onEvidence, onApplied }:
     <li className={replyLayout}>
       <span className="grid size-7 place-items-center rounded-md border bg-card"><Waves size={15} aria-hidden="true" /></span>
       <div className="min-w-0">
-        <p className="mb-1.5 text-sm font-semibold">FlowShield</p>
+        <p className="mb-1.5 text-sm font-semibold">{t("workspace.brand")}</p>
         <p className="text-[15px] leading-7 whitespace-pre-wrap wrap-anywhere">
           <span className="sr-only">{text}</span>
           <span aria-hidden="true" data-slot="reply-text" data-revealing={revealing || undefined}>
@@ -176,13 +177,13 @@ function AssistantMessage({ message, reveal, dashboard, onEvidence, onApplied }:
         )}
         {!revealing && message.proposal && <ProposalCard proposal={message.proposal} dashboard={dashboard} onApplied={onApplied} />}
         {!revealing && Boolean(message.evidence?.length) && (
-          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Supporting records">
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label={t("workspace.chat.supportingRecords")}>
             {message.evidence?.map(({ event, observation }, index) => (
               <span className="contents" key={String(event ?? observation ?? index)}>
                 {event !== undefined && <Button variant="outline" size="xs"
-                  onClick={() => onEvidence({ kind: "event", id: event })}>Event #{event}</Button>}
+                  onClick={() => onEvidence({ kind: "event", id: event })}>{t("workspace.market.eventId", { id: event })}</Button>}
                 {observation !== undefined && <Button variant="outline" size="xs"
-                  onClick={() => onEvidence({ kind: "observation", id: observation })}>Observation #{observation}</Button>}
+                  onClick={() => onEvidence({ kind: "observation", id: observation })}>{t("workspace.market.observationId", { id: observation })}</Button>}
               </span>
             ))}
           </div>
@@ -281,14 +282,14 @@ export function ChatPanel({ dashboard, chat, onEvidence, onApplied }: {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
       {!empty && (
-        <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Conversation history"
+        <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={t("workspace.chat.history")}
           onScroll={(event) => {
             const list = event.currentTarget;
             stickToLatest.current = list.scrollHeight - list.clientHeight - list.scrollTop < 72;
           }}>
           <div ref={transcript} className="mx-auto w-full max-w-3xl px-4 py-7 sm:px-9 sm:py-9">
             {chat.loading ? (
-              <div className="grid gap-3" role="status" aria-label="Loading conversation">
+              <div className="grid gap-3" role="status" aria-label={t("workspace.chat.loadingConversation")}>
                 <Skeleton className="ml-auto h-9 w-44" /><Skeleton className="mt-4 h-4 w-3/4" /><Skeleton className="h-4 w-2/3" />
               </div>
             ) : (
@@ -296,10 +297,10 @@ export function ChatPanel({ dashboard, chat, onEvidence, onApplied }: {
                 {chat.detail?.next_before && (
                   <Button size="sm" variant="ghost" className="mx-auto mb-5 flex"
                     onClick={() => void chat.loadOlder()} disabled={chat.loadingOlder}>
-                    {chat.loadingOlder ? "Loading..." : "Load earlier messages"}
+                    {chat.loadingOlder ? t("workspace.chat.loading") : t("workspace.chat.loadEarlier")}
                   </Button>
                 )}
-                <ol role="log" aria-label="Conversation" aria-live="polite" className="grid gap-7">
+                <ol role="log" aria-label={t("workspace.chat.conversation")} aria-live="polite" className="grid gap-7">
                   {[...messages, ...optimistic].map((message) => {
                     const key = message.request_id ? message.role + ":" + message.request_id : message.id;
                     if (message.role === "user") {
@@ -328,16 +329,16 @@ export function ChatPanel({ dashboard, chat, onEvidence, onApplied }: {
                   <>
                     <p className="wrap-anywhere text-muted-foreground">{chat.failed.text}</p>
                     <div className="flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" onClick={() => chat.failed && void chat.submit(chat.failed.text, chat.failed)}>Retry</Button>
+                      <Button variant="outline" size="sm" onClick={() => chat.failed && void chat.submit(chat.failed.text, chat.failed)}>{t("workspace.chat.retry")}</Button>
                       <Button variant="ghost" size="sm" onClick={() => {
                         if (chat.failed) setDraft(chat.failed.text);
                         chat.discardFailure();
                         input.current?.focus();
-                      }}>Edit message</Button>
+                      }}>{t("workspace.chat.edit")}</Button>
                     </div>
                   </>
                 )}
-                {!chat.failed && chat.selected && <Button className="w-fit" variant="outline" size="sm" onClick={chat.reload}>Try again</Button>}
+                {!chat.failed && chat.selected && <Button className="w-fit" variant="outline" size="sm" onClick={chat.reload}>{t("workspace.chat.tryAgain")}</Button>}
               </Card>
             )}
           </div>
@@ -349,26 +350,26 @@ export function ChatPanel({ dashboard, chat, onEvidence, onApplied }: {
           : "shrink-0 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:pb-5")}>
         {empty && (
           <header className="fs-enter mx-auto mb-6 w-full max-w-2xl text-center sm:mb-8">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">Ask FlowShield</h1>
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">{t("workspace.intro.heading")}</h1>
             <p className="mx-auto mt-2 max-w-2xl text-base leading-6 text-muted-foreground sm:text-lg sm:leading-7">
-              Explore HSK positions, trading decisions and their market evidence.
+              {t("workspace.intro.description")}
             </p>
           </header>
         )}
         <form ref={composer} onSubmit={submit}
           className="mx-auto flex w-full max-w-2xl shrink-0 items-end gap-1 rounded-2xl border bg-card p-2 shadow-xs focus-within:ring-1 focus-within:ring-ring/30">
           <Textarea ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={handleKey}
-            aria-label="Message FlowShield" maxLength={500} rows={1} placeholder="Message FlowShield"
+            aria-label={t("workspace.chat.messageLabel")} maxLength={500} rows={1} placeholder={t("workspace.chat.messageLabel")}
             className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-lg border-0 px-2.5 py-2 text-base leading-6 shadow-none focus-visible:outline-none focus-visible:ring-0 md:text-base" />
-          {draft.length > 420 && <span className="self-end px-1 pb-2 text-xs text-muted-foreground tabular-nums">{draft.length}/500</span>}
+          {draft.length > 420 && <span className="self-end px-1 pb-2 text-xs text-muted-foreground tabular-nums">{t("workspace.chat.characterCount", { length: draft.length })}</span>}
           <Button type="submit" size="icon" className="fs-interactive mb-0.5 size-9 rounded-full"
-            aria-label="Send message" disabled={!draft.trim() || Boolean(chat.sending) || chat.loading}>
+            aria-label={t("workspace.chat.send")} disabled={!draft.trim() || Boolean(chat.sending) || chat.loading}>
             <ArrowUp aria-hidden="true" />
           </Button>
         </form>
         {empty && (
           <div className="fs-enter-late mx-auto mt-3 flex w-full max-w-2xl flex-wrap justify-center gap-1.5"
-            aria-label="Suggested questions">
+            aria-label={t("workspace.chat.suggested")}>
             {prompts.map(({ title, prompt, icon: Icon }) => (
               <Button key={title} type="button" variant="outline" size="sm"
                 className="fs-interactive h-8 rounded-full px-2.5 text-xs shadow-none"

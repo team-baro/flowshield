@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/i18n";
 import { BlockLink, LiveMarket } from "./live-market";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
@@ -56,7 +57,7 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
         if (!request.signal.aborted) setRecord(value);
       })
       .catch((cause) => {
-        if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : "Trade plan unavailable.");
+        if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : t("runs.plan.unavailable"));
       });
     return () => request.abort();
   }, [run.id, id, attempt]);
@@ -64,18 +65,18 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Trade plan</DialogTitle>
+          <DialogTitle>{t("runs.plan.title")}</DialogTitle>
           <DialogDescription className="break-all">{id}</DialogDescription>
         </DialogHeader>
         {error ? (
           <div role="alert" className="grid gap-2">
             <p>{error}</p>
             <Button size="sm" variant="outline" onClick={() => setAttempt((x) => x + 1)}>
-              Retry
+              {t("runs.retry")}
             </Button>
           </div>
         ) : (
-          <p role="status">Loading trade evidence…</p>
+          <p role="status">{t("runs.plan.loadingEvidence")}</p>
         )}
       </>
     );
@@ -83,7 +84,7 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{plan.asset} trade plan</DialogTitle>
+        <DialogTitle>{t("runs.plan.assetTitle", { asset: plan.asset })}</DialogTitle>
         <DialogDescription className="break-all">{plan.id}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-wrap gap-2">
@@ -92,54 +93,54 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
       </div>
       <Facts
         values={[
-          ["Strategy", label(plan.policy)],
-          ["Eligible candidates", plan.eligible?.join(", ") || "None"],
-          ["Chosen candidate", plan.selection?.id || "Unknown"],
-          ["Selector", plan.selection?.model || "Deterministic policy"],
-          ["Selection latency", numberLabel(plan.selection?.latency_ms) + " ms"],
-          ["Direction", label(plan.direction)],
-          ["Quantity", numberLabel(plan.quantity, 8) + " " + plan.asset],
+          [t("runs.strategy.label"), label(plan.policy)],
+          [t("runs.plan.eligible"), plan.eligible?.join(", ") || t("runs.plan.none")],
+          [t("runs.plan.chosen"), plan.selection?.id || t("runs.plan.unknown")],
+          [t("runs.plan.selector"), plan.selection?.model || t("runs.plan.deterministic")],
+          [t("runs.plan.latency"), t("runs.format.milliseconds", { value: numberLabel(plan.selection?.latency_ms) })],
+          [t("runs.plan.direction"), label(plan.direction)],
+          [t("runs.plan.quantity"), t("runs.format.quantity", { quantity: numberLabel(plan.quantity, 8), asset: plan.asset })],
           [
-            "Residual exposure",
-            plan.unknown_leg === "DEX" ? "Unknown" : numberLabel(plan.residual, 8) + " " + plan.asset,
+            t("runs.plan.residual"),
+            plan.unknown_leg === "DEX" ? t("runs.plan.unknown") : t("runs.format.quantity", { quantity: numberLabel(plan.residual, 8), asset: plan.asset }),
           ],
-          ["Expected net", numberLabel(plan.expected_profit, 6, true) + " USDT"],
+          [t("runs.plan.expectedNet"), t("runs.format.usdt", { value: numberLabel(plan.expected_profit, 6, true) })],
           [
-            "Settled paper P&L",
-            plan.settled_pnl == null ? "Unsettled" : numberLabel(plan.settled_pnl, 6, true) + " USDT",
+            t("runs.plan.settledPaperPnl"),
+            plan.settled_pnl == null ? t("runs.plan.unsettled") : t("runs.format.usdt", { value: numberLabel(plan.settled_pnl, 6, true) }),
           ],
-          ["Simulated gas", numberLabel(plan.gas, 6) + " USDT"],
-          ["Modeled reserve", numberLabel(plan.reserve, 6) + " USDT"],
-          ["CEX fee (quote)", numberLabel(plan.fee_quote, 8) + " USDT"],
-          ["CEX fee (base)", numberLabel(plan.fee_base, 8) + " " + plan.asset],
-          ["Settings version", String(plan.version)],
-          ["Hedge delay", plan.delay_seconds + " s"],
-          ["DEX cash change", numberLabel(plan.dex_cash_delta, 6, true) + " USDT"],
-          ["CEX cash change", numberLabel(plan.cex_cash_delta, 6, true) + " USDT"],
-          ["Rechecked expected net", numberLabel(plan.rechecked_profit, 6, true) + " USDT"],
+          [t("runs.plan.gas"), t("runs.format.usdt", { value: numberLabel(plan.gas, 6) })],
+          [t("runs.plan.reserve"), t("runs.format.usdt", { value: numberLabel(plan.reserve, 6) })],
+          [t("runs.plan.quoteFee"), t("runs.format.usdt", { value: numberLabel(plan.fee_quote, 8) })],
+          [t("runs.plan.baseFee"), t("runs.format.quantity", { quantity: numberLabel(plan.fee_base, 8), asset: plan.asset })],
+          [t("runs.plan.settingsVersion"), String(plan.version)],
+          [t("runs.plan.hedgeDelay"), t("runs.format.seconds", { value: plan.delay_seconds })],
+          [t("runs.plan.dexCash"), t("runs.format.usdt", { value: numberLabel(plan.dex_cash_delta, 6, true) })],
+          [t("runs.plan.cexCash"), t("runs.format.usdt", { value: numberLabel(plan.cex_cash_delta, 6, true) })],
+          [t("runs.plan.recheckedNet"), t("runs.format.usdt", { value: numberLabel(plan.rechecked_profit, 6, true) })],
         ]}
       />
-      <SourceRecord title="Candidate selection" value={plan.selection} />
-      <SourceRecord title="Signal observation" value={plan.observed} />
-      <SourceRecord title="Fresh quote recheck" value={plan.recheck} />
-      {!!plan.fills?.length && <SourceRecord title="Hedge fills" value={plan.fills} />}
+      <SourceRecord title={t("runs.plan.candidates")} value={plan.selection} />
+      <SourceRecord title={t("runs.plan.signal")} value={plan.observed} />
+      <SourceRecord title={t("runs.plan.recheck")} value={plan.recheck} />
+      {!!plan.fills?.length && <SourceRecord title={t("runs.plan.fills")} value={plan.fills} />}
       <div>
-        <h3 className="mb-2 text-sm font-semibold">Plan timeline</h3>
+        <h3 className="mb-2 text-sm font-semibold">{t("runs.plan.timeline")}</h3>
         {events.length ? (
           <ol className="divide-y">
             {events.map((e) => (
               <li key={e.id} className="py-2">
                 <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-medium">
                   {label(e.kind)}{" "}
-                  <time className="text-xs font-normal text-muted-foreground">{timeLabel(e.at_ms)} KST</time>
+                  <time className="text-xs font-normal text-muted-foreground">{t("runs.format.kstTime", { time: timeLabel(e.at_ms) })}</time>
                 </p>
                 <p className="mb-2 text-xs text-muted-foreground">{label(e.reason)}</p>
-                <SourceRecord title={"Evidence for event #" + e.id} value={e.details} />
+                <SourceRecord title={t("runs.event.evidenceFor", { id: e.id })} value={e.details} />
               </li>
             ))}
           </ol>
         ) : (
-          <p className="text-sm text-muted-foreground">No recorded events for this plan.</p>
+          <p className="text-sm text-muted-foreground">{t("runs.plan.noEvents")}</p>
         )}
       </div>
     </>
@@ -148,11 +149,15 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
 
 function Choice({
   name,
+  allLabel,
+  showAssetSymbol = false,
   values,
   value,
   change,
 }: {
   name: string;
+  allLabel: string;
+  showAssetSymbol?: boolean;
   values: string[];
   value: string;
   change: (value: string) => void;
@@ -163,10 +168,10 @@ function Choice({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="all">All {name.toLowerCase()}</SelectItem>
+        <SelectItem value="all">{allLabel}</SelectItem>
         {values.map((item) => (
           <SelectItem key={item} value={item}>
-            {name === "Assets" ? item : label(item)}
+            {showAssetSymbol ? item : label(item)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -201,16 +206,16 @@ export function RunEvidence({
   const events = run.events.filter((e) => asset === "all" || asset === e.asset);
   const filters = (
     <div className="flex flex-wrap gap-2">
-      <Choice name="Assets" values={assets} value={asset} change={setAsset} />
-      <Choice name="Strategies" values={policies} value={policy} change={setPolicy} />
+      <Choice name={t("runs.filters.assets")} allLabel={t("runs.filters.allAssets")} showAssetSymbol values={assets} value={asset} change={setAsset} />
+      <Choice name={t("runs.filters.strategies")} allLabel={t("runs.filters.allStrategies")} values={policies} value={policy} change={setPolicy} />
       <Select value={delay} onValueChange={setDelay}>
-        <SelectTrigger size="sm" aria-label="Hedge delay">
+        <SelectTrigger size="sm" aria-label={t("runs.plan.hedgeDelay")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {[0, 2, 5].map((d) => (
             <SelectItem key={d} value={String(d)}>
-              {d} s hedge delay
+              {t("runs.filters.delay", { seconds: d })}
             </SelectItem>
           ))}
         </SelectContent>
@@ -224,7 +229,7 @@ export function RunEvidence({
         <>
           <Card className="min-w-0 gap-3 p-4 shadow-none sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">Market observations</h2>
+              <h2 className="font-semibold">{t("runs.market.observations")}</h2>
               <Badge variant="outline">{label(run.source)}</Badge>
             </div>
             {assets.map((symbol) => {
@@ -234,31 +239,31 @@ export function RunEvidence({
                 <div key={symbol} className="grid gap-4 border-t pt-4 sm:grid-cols-[5rem_1fr]">
                   <div className="font-semibold">
                     {symbol}
-                    <p className="text-xs font-normal text-muted-foreground">/ USDT</p>
+                    <p className="text-xs font-normal text-muted-foreground">{t("runs.market.quoteAsset")}</p>
                   </div>
                   <div className="min-w-0 space-y-3">
                     {frame ? (
                       <div className="grid gap-3">
                         <Facts
                           values={[
-                            ["HashKey block", numberLabel(frame.block, 0)],
-                            ["Book time (KST)", timeLabel(frame.book_ms ?? null)],
-                            ["HSKSwap buy", quote ? numberLabel(quote.dex_buy, 6) + " USDT" : "—"],
-                            ["HashKey Global sell", quote ? numberLabel(quote.cex_sell, 6) + " USDT" : "—"],
+                            [t("runs.market.hashKeyBlock"), numberLabel(frame.block, 0)],
+                            [t("runs.market.bookTimeKst"), timeLabel(frame.book_ms ?? null)],
+                            [t("runs.market.dexBuy"), quote ? t("runs.format.usdt", { value: numberLabel(quote.dex_buy, 6) }) : "—"],
+                            [t("runs.market.globalSell"), quote ? t("runs.format.usdt", { value: numberLabel(quote.cex_sell, 6) }) : "—"],
                           ]}
                         />
                         <p className="text-xs text-muted-foreground">
                           {frame.error
                             ? label(frame.error)
                             : quote
-                              ? "Total quotes for " + numberLabel(quote.quantity, 8) + " " + symbol
-                              : "Awaiting validated quotes"}
+                              ? t("runs.market.totalFor", { quantity: numberLabel(quote.quantity, 8), asset: symbol })
+                              : t("runs.market.awaitingQuotes")}
                         </p>
                         {["recorded", "live"].includes(run.source) && <BlockLink hash={frame.block_hash} />}
-                        <SourceRecord title="Market record" value={frame} />
+                        <SourceRecord title={t("runs.market.record")} value={frame} />
                       </div>
                     ) : (
-                      <p className="text-sm text-muted-foreground">Awaiting the first market observation.</p>
+                      <p className="text-sm text-muted-foreground">{t("runs.market.awaitingObservation")}</p>
                     )}
                     {(symbol === "ETH" || symbol === "BTC") && <LiveMarket asset={symbol} />}
                   </div>
@@ -268,14 +273,14 @@ export function RunEvidence({
           </Card>
           <Card className="gap-4 p-4 shadow-none sm:p-5">
             <h2 className="font-semibold">
-              Risk settings <span className="ml-2 text-xs font-normal text-muted-foreground">v{run.version}</span>
+              {t("runs.risk.settings")} <span className="ml-2 text-xs font-normal text-muted-foreground">{t("runs.risk.version", { version: run.version })}</span>
             </h2>
             <Facts
               values={[
-                ["Target assets", run.settings.assets.join(", ") || "Entries paused"],
-                ["Maximum size", run.settings.max_notional + " USDT"],
-                ["Trade cooldown", run.settings.cooldown_seconds + " s"],
-                ["Loss budget", run.settings.max_loss + " USDT"],
+                [t("runs.risk.assets"), run.settings.assets.join(", ") || t("runs.risk.paused")],
+                [t("runs.risk.maxSize"), t("runs.format.usdt", { value: run.settings.max_notional })],
+                [t("runs.risk.cooldown"), t("runs.format.seconds", { value: run.settings.cooldown_seconds })],
+                [t("runs.risk.lossBudget"), t("runs.format.usdt", { value: run.settings.max_loss })],
               ]}
             />
           </Card>
@@ -285,19 +290,19 @@ export function RunEvidence({
         <>
           {filters}
           <Card className="min-w-0 gap-3 p-4 shadow-none sm:p-5">
-            <h2 className="font-semibold">Strategy accounts</h2>
-            <Table scrollLabel="Strategy comparison">
+            <h2 className="font-semibold">{t("runs.strategy.accounts")}</h2>
+            <Table scrollLabel={t("runs.strategy.comparison")}>
               <TableHeader>
                 <TableRow>
                   {[
-                    "Asset / strategy",
-                    "Settled P&L (USDT)",
-                    "Open P&L (USDT)",
-                    "Completed pairs",
-                    "Peak exposure",
-                    "Status",
-                  ].map((t) => (
-                    <TableHead key={t}>{t}</TableHead>
+                    t("runs.strategy.assetStrategy"),
+                    t("runs.strategy.settledPnl"),
+                    t("runs.strategy.openPnl"),
+                    t("runs.strategy.completed"),
+                    t("runs.strategy.exposure"),
+                    t("runs.strategy.status"),
+                  ].map((heading) => (
+                    <TableHead key={heading}>{heading}</TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
@@ -310,32 +315,32 @@ export function RunEvidence({
                     </TableCell>
                     <TableCell className="font-mono">{numberLabel(a.settled_pnl, 6, true)}</TableCell>
                     <TableCell className="font-mono">
-                      {a.open_mark_pnl == null ? "Unavailable" : numberLabel(a.open_mark_pnl, 6, true)}
+                      {a.open_mark_pnl == null ? t("runs.status.unavailable") : numberLabel(a.open_mark_pnl, 6, true)}
                     </TableCell>
                     <TableCell>{a.completed}</TableCell>
                     <TableCell>
-                      {numberLabel(a.peak_exposure, 8)} {a.asset}
+                      {t("runs.format.quantity", { quantity: numberLabel(a.peak_exposure, 8), asset: a.asset })}
                     </TableCell>
-                    <TableCell>{a.paused ? "Paused" : a.open_plan ? "In progress" : "Watching"}</TableCell>
+                    <TableCell>{a.paused ? t("runs.status.paused") : a.open_plan ? t("runs.status.progress") : t("runs.status.watching")}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-            {!accounts.length && <p className="text-sm text-muted-foreground">No matching accounts.</p>}
+            {!accounts.length && <p className="text-sm text-muted-foreground">{t("runs.strategy.noAccounts")}</p>}
           </Card>
           {accounts
             .filter((a) => a.balances)
             .map((a) => (
               <Card key={a.id} className="gap-3 p-4 shadow-none">
                 <h3 className="text-sm font-semibold">
-                  {a.asset} / {label(a.policy)}
+                  {t("runs.strategy.assetPolicy", { asset: a.asset, policy: label(a.policy) })}
                 </h3>
                 <Facts
                   values={[
-                    ["HSKSwap inventory", numberLabel(a.balances?.dex_base, 8) + " " + a.asset],
-                    ["HSKSwap cash", numberLabel(a.balances?.dex_quote, 6) + " USDT"],
-                    ["Global inventory", numberLabel(a.balances?.cex_base, 8) + " " + a.asset],
-                    ["Global cash", numberLabel(a.balances?.cex_quote, 6) + " USDT"],
+                    [t("runs.strategy.dexInventory"), t("runs.format.quantity", { quantity: numberLabel(a.balances?.dex_base, 8), asset: a.asset })],
+                    [t("runs.strategy.dexCash"), t("runs.format.usdt", { value: numberLabel(a.balances?.dex_quote, 6) })],
+                    [t("runs.strategy.cexInventory"), t("runs.format.quantity", { quantity: numberLabel(a.balances?.cex_base, 8), asset: a.asset })],
+                    [t("runs.strategy.cexCash"), t("runs.format.usdt", { value: numberLabel(a.balances?.cex_quote, 6) })],
                   ]}
                 />
               </Card>
@@ -350,26 +355,26 @@ export function RunEvidence({
               variant={ledgerTab === "plans" ? "secondary" : "ghost"}
               onClick={() => setLedgerTab("plans")}
             >
-              Trade plans
+              {t("runs.ledger.plans")}
             </Button>
             <Button
               size="sm"
               variant={ledgerTab === "events" ? "secondary" : "ghost"}
               onClick={() => setLedgerTab("events")}
             >
-              Recent events
+              {t("runs.ledger.recentEvents")}
             </Button>
           </div>
           {ledgerTab === "plans" ? (
             <>
               {filters}
               <Card className="min-w-0 gap-3 p-4 shadow-none sm:p-5">
-                <h2 className="font-semibold">Trade plans</h2>
-                <Table scrollLabel="Trade plans">
+                <h2 className="font-semibold">{t("runs.ledger.plans")}</h2>
+                <Table scrollLabel={t("runs.ledger.plans")}>
                   <TableHeader>
                     <TableRow>
-                      {["Plan", "Strategy", "State", "Expected net (USDT)", "Settled P&L (USDT)"].map((t) => (
-                        <TableHead key={t}>{t}</TableHead>
+                      {[t("runs.ledger.plan"), t("runs.strategy.label"), t("runs.ledger.state"), t("runs.ledger.expectedNet"), t("runs.strategy.settledPnl")].map((heading) => (
+                        <TableHead key={heading}>{heading}</TableHead>
                       ))}
                     </TableRow>
                   </TableHeader>
@@ -378,14 +383,14 @@ export function RunEvidence({
                       <TableRow key={p.id}>
                         <TableCell>
                           <Button variant="link" size="sm" className="px-0" onClick={() => setDetail(p.id)}>
-                            {p.asset} / {p.id.slice(0, 7)} <ArrowUpRight />
+                            {t("runs.plan.shortId", { asset: p.asset, id: p.id.slice(0, 7) })} <ArrowUpRight />
                           </Button>
                         </TableCell>
                         <TableCell>{label(p.policy)}</TableCell>
                         <TableCell>{label(p.state)}</TableCell>
                         <TableCell>{numberLabel(p.expected_profit, 6, true)}</TableCell>
                         <TableCell>
-                          {p.settled_pnl == null ? "Unsettled" : numberLabel(p.settled_pnl, 6, true)}
+                          {p.settled_pnl == null ? t("runs.plan.unsettled") : numberLabel(p.settled_pnl, 6, true)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -393,26 +398,26 @@ export function RunEvidence({
                 </Table>
                 {!plans.length && (
                   <p className="text-sm text-muted-foreground">
-                    No matching trade plans. Open Recent events to inspect wait decisions.
+                    {t("runs.ledger.noPlans")}
                   </p>
                 )}
               </Card>
             </>
           ) : (
             <>
-              <Choice name="Assets" values={assets} value={asset} change={setAsset} />
+              <Choice name={t("runs.filters.assets")} allLabel={t("runs.filters.allAssets")} showAssetSymbol values={assets} value={asset} change={setAsset} />
               <Card className="min-w-0 gap-3 p-4 shadow-none sm:p-5">
-                <h2 className="font-semibold">Recent events</h2>
+                <h2 className="font-semibold">{t("runs.ledger.recentEvents")}</h2>
                 {initialEvent && !run.events.some((event) => event.id === initialEvent) && (
                   <p className="text-sm text-muted-foreground">
-                    Event #{initialEvent} is older than the latest 120 events.
+                    {t("runs.event.olderThan", { id: initialEvent })}
                   </p>
                 )}
-                <Table scrollLabel="Decision events">
+                <Table scrollLabel={t("runs.ledger.events")}>
                   <TableHeader>
                     <TableRow>
-                      {["Event", "Time (KST)", "Asset", "Decision", "Reason"].map((t) => (
-                        <TableHead key={t}>{t}</TableHead>
+                      {[t("runs.ledger.event"), t("runs.ledger.time"), t("runs.ledger.asset"), t("runs.ledger.decision"), t("runs.ledger.reason")].map((heading) => (
+                        <TableHead key={heading}>{heading}</TableHead>
                       ))}
                     </TableRow>
                   </TableHeader>
@@ -421,7 +426,7 @@ export function RunEvidence({
                       <TableRow key={e.id}>
                         <TableCell>
                           <Button variant="link" size="sm" className="px-0" onClick={() => setDetail(e)}>
-                            #{e.id}
+                            {t("runs.event.number", { id: e.id })}
                             <ArrowUpRight />
                           </Button>
                         </TableCell>
@@ -433,7 +438,7 @@ export function RunEvidence({
                     ))}
                   </TableBody>
                 </Table>
-                {!events.length && <p className="text-sm text-muted-foreground">Waiting for journal events.</p>}
+                {!events.length && <p className="text-sm text-muted-foreground">{t("runs.ledger.waiting")}</p>}
               </Card>
             </>
           )}
@@ -453,17 +458,17 @@ export function RunEvidence({
               <>
                 <DialogHeader>
                   <DialogTitle>
-                    {label(detail.kind)} / {detail.asset}
+                    {t("runs.event.title", { kind: label(detail.kind), asset: detail.asset })}
                   </DialogTitle>
                   <DialogDescription>
-                    Event #{detail.id} at {timeLabel(detail.at_ms)} KST
+                    {t("runs.event.timestamp", { id: detail.id, time: timeLabel(detail.at_ms) })}
                   </DialogDescription>
                 </DialogHeader>
                 <p className="text-sm">{label(detail.reason ?? "")}</p>
-                <SourceRecord title="Event evidence" value={detail.details} />
+                <SourceRecord title={t("runs.event.evidence")} value={detail.details} />
                 {detail.plan_id && (
                   <Button size="sm" variant="outline" onClick={() => setDetail(detail.plan_id)}>
-                    Open trade plan <ArrowUpRight />
+                    {t("runs.plan.open")} <ArrowUpRight />
                   </Button>
                 )}
               </>

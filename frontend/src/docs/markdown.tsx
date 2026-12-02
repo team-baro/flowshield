@@ -1,3 +1,4 @@
+import { locale, t } from "@/i18n";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ElementContent } from "hast";
@@ -60,7 +61,7 @@ export function renderMarkdown(source: string, overview = false, session?: strin
         const source = textOf(code);
         const src = diagramPath(source);
         if (isLocalMedia(src)) {
-          const title = source.match(/^[ \t]*accTitle:\s*([^\n]+)/m)?.[1] ?? headings.at(-1)?.label ?? "Diagram";
+          const title = source.match(/^[ \t]*accTitle:\s*([^\n]+)/m)?.[1] ?? headings.at(-1)?.label ?? t("docs.diagram");
           const description = source.match(/^[ \t]*accDescr:\s*([^\n]+)/m)?.[1];
           node.tagName = "p";
           node.children = [{ type: "element", tagName: "img", properties: { src, alt: [title, description].filter(Boolean).join(". ") }, children: [] }];
@@ -75,7 +76,7 @@ export function renderMarkdown(source: string, overview = false, session?: strin
           node.tagName = "div";
           node.properties = {
             role: "region",
-            ariaLabel: "Scrollable diagram",
+            ariaLabel: t("docs.diagramRegion"),
             tabIndex: 0,
             className: ["overflow-x-auto", "rounded-lg", "border", "bg-white", "focus-visible:outline-2"],
           };
@@ -137,7 +138,7 @@ export function renderMarkdown(source: string, overview = false, session?: strin
         : <a href={href} className="font-medium text-foreground underline decoration-muted-foreground/55 underline-offset-[3px] hover:decoration-foreground">{children}</a>,
       table: ({ children }) => (
         <div className="not-prose overflow-hidden rounded-lg border bg-card">
-          <Table scrollLabel="Guide table" className="min-w-[27rem]">{children}</Table>
+          <Table scrollLabel={t("docs.table")} className="min-w-[27rem]">{children}</Table>
         </div>
       ),
       thead: ({ children }) => <TableHeader className="bg-muted/65">{children}</TableHeader>,
@@ -155,6 +156,6 @@ export function renderMarkdown(source: string, overview = false, session?: strin
 export async function getDocument(slug: string, session?: string, run?: string) {
   const guide = findGuide(slug);
   if (!guide) return null;
-  const source = await readFile(join(process.cwd(), "content", "docs", guide.slug + ".md"), "utf8");
+  const source = await readFile(join(process.cwd(), "content", "docs", locale, guide.slug + ".md"), "utf8");
   return { guide, ...renderMarkdown(source, guide.slug === "overview", session, run) };
 }
