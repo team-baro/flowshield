@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { locale, t } from "@/i18n";
 import { usePublicSnapshot } from "./use-public-snapshot";
+import roundTrips from "../../public/evidence/testnet-dex-roundtrips.json";
 import { standaloneSwap } from "./testnet-swap-proof";
 
 interface TestQuote {
@@ -185,6 +186,26 @@ export function TestnetStatus() {
               </div>
             </>
           )}
+        </Card>
+        <Card className="gap-0 py-0 shadow-none">
+          <header className="grid gap-1 border-b px-4 py-3 sm:px-5">
+            <h2 className="text-sm font-semibold">{t("runs.testnet.roundTrips")}</h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t("runs.testnet.roundTripSetup")}</p>
+          </header>
+          <ul className="divide-y">
+            {Object.entries(roundTrips.pairs).map(([asset, fill]) => (
+              <li key={asset} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+                <span className="text-sm">{t("runs.testnet.roundTripAmounts", {
+                  asset, input: Number(fill.input_raw) / 10 ** roundTrips.quote_decimals,
+                  output: Number(fill.output_raw) / 10 ** roundTrips.quote_decimals,
+                })}</span>
+                <a href={explorer + "/tx/" + fill.transaction_hash} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs underline underline-offset-4">
+                  {t("runs.testnet.roundTripReceipt", { asset })}<ArrowUpRight className="size-3" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
         </Card>
         <StandaloneSwap />
         {data && (

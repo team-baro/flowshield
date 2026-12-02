@@ -28,6 +28,8 @@ The 96-second English video includes captions and visible pointer interactions. 
 
 ## Evidence behind the demo
 
+- Two additional testnet receipts show atomic BTC and ETH round trips through HSKSwap. FlowShield funded and priced the exit pools for this rehearsal. [BTC receipt](https://testnet-explorer.hskchain.net/tx/0x96ccaf7f147662bc8bbe85de28f82655fe50b0cb58a1efc7e46109eaa53f3953) | [ETH receipt](https://testnet-explorer.hskchain.net/tx/0x6ce94343fcb7710f9201c3a95d6e31b657e068d482ba9f8a26b580ea37b47a4f)
+
 - The recorded BTC plan sold 0.00083 BTC on the DEX and bought the corresponding quantity on Global in the paper ledger. The ledger records the later recheck, exchange fee and modeled gas. [Recorded plan](https://flowshield-three.vercel.app/api/v3/sessions/market-replay/plans/ccf3267a8a2e89a2c358cff768c1b80a)
 - On HashKey public testnet, the team used its executor to sell 0.0005 WHSK for 0.032926053821518213 test USDT in block 36,513,988. The token transfers matched the treasury balance changes. The executor was paused after this standalone DEX rehearsal. [Raw receipt](evidence/testnet-whsk-swap-receipt.json) | [Testnet dashboard](https://flowshield-three.vercel.app/dashboard?view=testnet)
 - The ETH and BTC executors have public testnet deployment receipts. Their first matched DEX and Global SIM settlement is pending. Mainnet provides market observations. A live mainnet execution and sustained profitability have yet to be demonstrated. [Execution guide](testnet.md)

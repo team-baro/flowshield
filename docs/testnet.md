@@ -47,3 +47,14 @@ The ETH and BTC executors were deployed on chain 133 and their runtime hashes we
 At block 36,513,988 on chain 133, a separate FlowShield executor sold 0.0005 WHSK for 0.032926053821518213 test USDT through the 0.3% pool at `0xc076fb478b77633736738579c7f48d2539604a50`. The output token in this pool uses 18 decimals. The transaction's executor event and pool swap agree with the treasury balance changes. The operator then paused the executor at `0xe0266261499a7f2601dabeebffc9c2fba5873dae`. Remaining treasury-to-executor and executor-to-router spending allowances were zero. [Swap receipt](https://testnet-explorer.hskchain.net/tx/0xf97ba30c63fec22491ae6339a79a927dd41f490b5cca54499602faf07a87b28d), [raw RPC receipt](evidence/testnet-whsk-swap-receipt.json) and [pause transaction](https://testnet-explorer.hskchain.net/tx/0xafe7056ec5fff079ebc6f5c0ae48c2caac53c6c6fbf7c0c3eb8a8f7f148233bf).
 
 This rehearsal exercised the DEX leg with test assets. The ETH/BTC strategy uses separate pools with 6-decimal tUSDT. Its first paired testnet swap and authenticated Global SIM hedge are pending.
+
+## Confirmed two-pool trades without Global SIM
+
+FlowShield exchanged 0.055 test HSK for the test USDT used by a separate set of public BTC and ETH pools. Each transaction bought the test base asset in an existing 0.30% HSKSwap pool and sold the full amount in a 0.05% pool in the same router call. A minimum output applied to the complete route. The team priced and supplied the exit liquidity and withdrew it after settlement. This demonstrates atomic execution under a controlled spread. The swap amounts exclude gas and the cost to the team as liquidity provider.
+
+| Asset | Test USDT in | Base bought and sold | Test USDT out | Gas (test HSK) | Receipt |
+| --- | ---: | ---: | ---: | ---: | --- |
+| BTC | 0.0016 | 0.00000002 | 0.001751 | 0.000255572317 | [Block 36,515,091](https://testnet-explorer.hskchain.net/tx/0x96ccaf7f147662bc8bbe85de28f82655fe50b0cb58a1efc7e46109eaa53f3953) |
+| ETH | 0.00044 | 0.000000174579136611 | 0.000482 | 0.000238747509 | [Block 36,515,114](https://testnet-explorer.hskchain.net/tx/0x6ce94343fcb7710f9201c3a95d6e31b657e068d482ba9f8a26b580ea37b47a4f) |
+
+The [evidence file](../frontend/public/evidence/testnet-dex-roundtrips.json) lists the token contracts, pool addresses, funding, liquidity deposits and withdrawals. Each receipt contains two pool swap events. The amounts of the intermediate asset match and the wallet's base balance was unchanged across the transaction block.

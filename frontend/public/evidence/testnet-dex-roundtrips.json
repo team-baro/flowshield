@@ -1,0 +1,55 @@
+{
+  "chain_id": 133,
+  "dex": "HSKSwap",
+  "router": "0xa6914e66690c6794244b5f66a09eaebf66254237",
+  "treasury": "0x0ad05b2b7b8ea3fa8f0329a2d919d2cb5c1d0455",
+  "quote_token": "0x721e7fa9fb2446be07ab4a708254f4adcb70e4cf",
+  "quote_decimals": 6,
+  "funding_tx": "0x23b7a3ebdf6a794745fcb07cfec122d9a59d2f978e18abcca4bd99628953030f",
+  "funding_hsk": "0.055",
+  "description": "Testnet rehearsal on alternative token contracts. The team seeded the exit price and withdrew its liquidity after each trade. Quote differences between the swaps exclude gas and the liquidity provider account.",
+  "pairs": {
+    "BTC": {
+      "asset": "0x48bdf4a88e1ef7bbd482de4bb77eead612a53ece",
+      "base_decimals": 8,
+      "transaction_hash": "0x96ccaf7f147662bc8bbe85de28f82655fe50b0cb58a1efc7e46109eaa53f3953",
+      "block_number": 36515091,
+      "block_hash": "0xfd92bb2305756dfb92e3639d2c4551b52bf83f276e7a6b5a366d996aaf19ef4b",
+      "pool_in": "0x313be070b6851f74c17bb866c2f82a26f41cc9e8",
+      "pool_out": "0x60c1caa6f1de3f0df11f456846635f78e16c1329",
+      "fee_tiers": [
+        3000,
+        500
+      ],
+      "input_raw": "1600",
+      "intermediate_base_raw": "2",
+      "output_raw": "1751",
+      "wallet_base_delta_raw": "0",
+      "wallet_quote_delta_raw": "151",
+      "gas_wei": "255572317000000",
+      "seed_tx": "0x6bc44b88d72669fa48da2af2f664d682fb5ab252e1bb934442aa5312d8a50af7",
+      "withdraw_liquidity_tx": "0x7d426c96df59d29337bb5b694ca8202142d3874dce94c2ec000b0f3c28a13b84"
+    },
+    "ETH": {
+      "asset": "0xbb1f1b239d6353e8863c761d186910f0f3df674e",
+      "base_decimals": 18,
+      "transaction_hash": "0x6ce94343fcb7710f9201c3a95d6e31b657e068d482ba9f8a26b580ea37b47a4f",
+      "block_number": 36515114,
+      "block_hash": "0xdc4a48b5b42a7620f312098d362f40ced46ba798b53aad20bf63945c90ea07bc",
+      "pool_in": "0x4605627af0621c90a74b2828e4ee16d07cad0d8c",
+      "pool_out": "0x4fafe532a5f1d0f5c11d0f3c73a9bbc42fb16cc1",
+      "fee_tiers": [
+        3000,
+        500
+      ],
+      "input_raw": "440",
+      "intermediate_base_raw": "174579136611",
+      "output_raw": "482",
+      "wallet_base_delta_raw": "0",
+      "wallet_quote_delta_raw": "42",
+      "gas_wei": "238747509000000",
+      "seed_tx": "0xf287c15a58d19117a619673348e4ff8b78135d0cfb6cb771634cdae7cb4ba9fc",
+      "withdraw_liquidity_tx": "0xe159d1560b36ce29d8d16bb71d67746a960dde2a1f97d8de639c4bcc929ffe8d"
+    }
+  }
+}
