@@ -13,18 +13,18 @@ The conversational workspace lets a user inspect a position and adjust the posit
 
 ## Demo walkthrough
 
-The 1 minute 46 second English video includes narration, captions and visible pointer interactions. The public dashboard and source are available without an account.
+The 96-second English video includes narration, captions and visible pointer interactions. The public dashboard and source are available without an account.
 
 | Time | What to inspect |
 | --- | --- |
 | 0:00 | Follow a BTC decision across HSKSwap and HashKey Global. |
-| 0:09 | Ask the workspace for BTC positions and P&L. |
-| 0:21 | Compare the AI ladder with two other sizing strategies on the same recorded market. |
-| 0:35 | Open the BTC plan and its hedge timeline. The recorded pair earned +0.425943 USDT in paper execution. |
-| 0:49 | Inspect the loss when the synthetic hedge lab shocks the price. |
-| 1:00 | Set a 25 USDT cap in chat, confirm it and replay the observations. |
-| 1:11 | Inspect block-pinned ETH and BTC testnet quotes. |
-| 1:24 | Follow the standalone swap to its public receipt on Blockscout. |
+| 0:03 | Ask the workspace for BTC positions and P&L. |
+| 0:15 | Compare the AI ladder with two other sizing strategies on the same recorded market. |
+| 0:29 | Open the BTC plan and its hedge timeline. The recorded pair earned +0.425943 USDT in paper execution. |
+| 0:43 | Inspect the loss when the synthetic hedge lab shocks the price. |
+| 0:54 | Set a 25 USDT cap in chat, confirm it and replay the observations. |
+| 1:04 | Inspect block-pinned ETH and BTC testnet quotes. |
+| 1:18 | Follow the standalone swap to its public receipt on Blockscout. |
 
 ## Evidence behind the demo
 

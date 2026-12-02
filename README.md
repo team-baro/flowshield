@@ -2,7 +2,7 @@
 
 FlowShield is a conversational, inventory-based trading agent for **HashKey Chain Seoul, Track 1 — AI Agent Trading**. It watches ETH and BTC on HSKSwap and HashKey Global, prices both legs at the same quantity, and decides whether the spread survives fees, slippage and gas. Ask about a position, inspect the decision behind it, or change a risk limit and replay the same market window.
 
-**[Open the workspace](https://flowshield-three.vercel.app/)  |  [Watch the 1:46 demo](https://flowshield-three.vercel.app/trading-demo.mp4)  |  [Read the interactive guide](https://flowshield-three.vercel.app/docs/dex-first-trading)**
+**[Open the workspace](https://flowshield-three.vercel.app/)  |  [Watch the 1:36 demo](https://flowshield-three.vercel.app/trading-demo.mp4)  |  [Read the interactive guide](https://flowshield-three.vercel.app/docs/dex-first-trading)**
 
 Start with the [judge walkthrough and submission links](docs/submission.md). The public app uses real market feeds and labels paper execution. The Solidity executor also completed a standalone swap on HashKey public testnet. [Confirmed HSKSwap transaction](https://testnet-explorer.hskchain.net/tx/0xf97ba30c63fec22491ae6339a79a927dd41f490b5cca54499602faf07a87b28d)
 
