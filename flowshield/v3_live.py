@@ -8,8 +8,8 @@ import re
 import sqlite3
 import sys
 import time
-from contextlib import contextmanager
-from dataclasses import dataclass
+from contextlib import closing, contextmanager
+from dataclasses import dataclass, replace
 from decimal import ROUND_CEILING, ROUND_FLOOR
 from decimal import Decimal as D
 from pathlib import Path
@@ -21,6 +21,7 @@ from .market import MarketError, Rpc, now_ms
 from .v3_engine import GAS, SLIP, evidence, opportunities, quality
 from .v3_live_signal import read_signal
 from .v3_live_venues import FundedDex, GlobalSpot, VenueError, calldata, decimal
+from .v3_live_watch import supervise
 from .v3_market import (
     ASSETS,
     REST_URL,
@@ -140,28 +141,41 @@ def load(db, id_):
     return json.loads(row[0]) if row else None
 
 
+def available_loss(db, cfg):
+    now = now_ms()
+    recent = [
+        json.loads(r[0])
+        for r in db.execute(
+            "SELECT data FROM live_plan WHERE state IN ('SETTLED','REVERTED') AND json_extract(data,'$.updated_ms')>?",
+            (now - 86_400_000,),
+        )
+    ]
+    if any(r.get("stop_loss") for r in recent):
+        raise VenueError("STOP_LOSS_COOLDOWN")
+    losses = sum(max(D(0), -D(r["pnl_after_gas_bound"])) for r in recent)
+    remaining = D(cfg.max_loss_usdt) - losses
+    gas_bound = D(cfg.max_gas_wei).scaleb(-18) * D(cfg.hsk_usdt_upper_bound)
+    if remaining <= 0 or gas_bound > remaining:
+        raise VenueError("DAILY_LOSS_LIMIT")
+    if any(now - r["updated_ms"] < cfg.cooldown_seconds * 1000 for r in recent):
+        raise VenueError("OPERATOR_COOLDOWN")
+    return remaining
+
+
 def reserve(db, p, cfg):
     if load(db, p["id"]):
         raise VenueError("INTENT_ID_ALREADY_EXISTS")
-    history = [json.loads(r[0]) for r in db.execute("SELECT data FROM live_plan")]
-    if any(r["state"] not in ("SETTLED", "REVERTED", "ABORTED") for r in history):
+    if db.execute(
+        "SELECT 1 FROM live_plan WHERE state NOT IN ('SETTLED','REVERTED','ABORTED') LIMIT 1"
+    ).fetchone():
         raise VenueError("UNRESOLVED_LIVE_PLAN")
-    recent = [
-        r
-        for r in history
-        if r["state"] in ("SETTLED", "REVERTED") and now_ms() - r["updated_ms"] < 86_400_000
-    ]
-    if any(now_ms() - r["updated_ms"] < cfg.cooldown_seconds * 1000 for r in recent):
-        raise VenueError("OPERATOR_COOLDOWN")
-    if any(r.get("stop_loss") for r in recent):
-        raise VenueError("STOP_LOSS_COOLDOWN")
-    if sum(max(D(0), -D(r["pnl_after_gas_bound"])) for r in recent) >= D(cfg.max_loss_usdt):
-        raise VenueError("DAILY_LOSS_LIMIT")
+    remaining = available_loss(db, cfg)
     if db.execute(
         "SELECT 1 FROM live_spent WHERE deployment=? AND fingerprint=?",
         (cfg.contract, p["recheck"]["fingerprint"]),
     ).fetchone():
         raise VenueError("POOL_STATE_ALREADY_USED")
+    p["loss_bound"] = str(min(D(p["loss_bound"]), remaining))
     db.execute("INSERT INTO live_spent VALUES(?,?)", (cfg.contract, p["recheck"]["fingerprint"]))
     save(db, p, "PREPARED", "RECHECK_AND_INVENTORY_PASSED")
 
@@ -244,6 +258,8 @@ def advance(db, p, cfg, dex, spot, books, tick, rules, *, wall_clock=now_ms):
         p["gas_usdt_bound"] = str(D(result["gas_wei"]).scaleb(-18) * D(p["hsk_usdt_upper_bound"]))
         if result["status"] == "REVERTED":
             p["pnl_after_gas_bound"] = str(-D(p["gas_usdt_bound"]))
+            if D(p["gas_usdt_bound"]) >= D(p["loss_bound"]):
+                p["stop_loss"] = True
             save(db, p, "REVERTED", "CANONICAL_TRANSACTION_REVERTED")
             return
         p["residual"] = p["quantity"]
@@ -275,6 +291,8 @@ def advance(db, p, cfg, dex, spot, books, tick, rules, *, wall_clock=now_ms):
         if D(p["residual"]) == 0:
             p["quote_cash_pnl"] = str(D(p["dex_cash"]) + D(p["cex_cash"]))
             p["pnl_after_gas_bound"] = str(D(p["quote_cash_pnl"]) - D(p["gas_usdt_bound"]))
+            if D(p["pnl_after_gas_bound"]) <= -D(p["loss_bound"]):
+                p["stop_loss"] = True
             save(db, p, "SETTLED", "DEX_RECEIPT_AND_GLOBAL_TRADES_RECONCILED")
         elif D(p["residual"]) < 0:
             save(db, p, "STOPPED", "HEDGE_CROSSED_NEUTRAL_AFTER_FEES")
@@ -428,6 +446,88 @@ def prepare(cfg, request_id, direction, notional, dex, spot, books, rpc, rules, 
     )
 
 
+def funded_preflight(cfg, dex, spot, frame, rules, tick, verify_orders=False):
+    """Check inventory for the smallest supported lot at the captured block and book."""
+    problem = quality(frame)
+    if problem:
+        raise VenueError(problem)
+    quote = next((q for q in frame["quotes"] if q["notional"] == "25"), None)
+    if quote is None:
+        raise VenueError("PREFLIGHT_LOT_UNAVAILABLE")
+    tag = hex(frame["block"])
+    dex_base, dex_quote = dex.inventory(tag)
+    native = dex.native_balance(tag)
+    base_cap = dex._getter("maxBaseInput", "uint256", tag)
+    quote_cap = min(dex._getter("maxQuoteInput", "uint256", tag), cfg.cap_quote_raw)
+    qty = D(quote["quantity"])
+    sides = {}
+    for buying in (True, False):
+        cx_base, cx_quote = spot.inventory(cfg.asset, buying)
+        probe = dict(
+            id=execution_id(cfg, f"check-{frame['recorded_ms']}-{int(buying)}"),
+            asset=cfg.asset,
+            buy_base=buying,
+            residual=str(qty),
+            attempts=[],
+            fee_asset=spot.fee_asset,
+            fee_rate=str(spot.fee_rate),
+        )
+        trial = hedge_order(probe, frame, tick, rules)
+        test_status = "UNCHECKED"
+        if verify_orders:
+            spot.submit(trial, test_only=True)
+            test_status = "TEST_ACCEPTED"
+        trial_cost = D(trial["price"]) * D(trial["quantity"]) * (1 + spot.fee_rate)
+        if buying:
+            need = D(quote["dex_buy"]) * (1 + SLIP)
+            inventory_ok = D(dex_quote) >= need + GAS and D(cx_base) >= qty and need.scaleb(6) <= quote_cap
+        else:
+            min_output = D(quote["dex_sell"]) * (1 - SLIP)
+            inventory_ok = (
+                D(dex_base) >= qty
+                and qty.scaleb(ASSETS[cfg.asset][2]) <= base_cap
+                and D(dex_quote) >= GAS
+                and D(cx_quote) >= trial_cost
+                and max(trial_cost, min_output).scaleb(6) <= cfg.cap_quote_raw
+            )
+        sides["DEX_BUY" if buying else "DEX_SELL"] = dict(
+            inventory_available=inventory_ok,
+            order_access=test_status,
+            global_available_base=cx_base,
+            global_available_quote=cx_quote,
+            global_taker_rate=str(spot.fee_rate),
+            global_fee_asset=spot.fee_asset,
+        )
+    funded = native >= cfg.max_gas_wei and any(side["inventory_available"] for side in sides.values())
+    return dict(
+        state="CHECKED" if funded else "INSUFFICIENT_INVENTORY",
+        asset=cfg.asset,
+        checked_block=frame["block"],
+        checked_block_hash=frame["block_hash"],
+        probe_notional_usdt=25,
+        probe_base_quantity=str(qty),
+        global_spot_identity="MATCHED",
+        native_available_wei=str(native),
+        native_required_wei=str(cfg.max_gas_wei),
+        dex_available_base=dex_base,
+        dex_available_quote=dex_quote,
+        directions=sides,
+    )
+
+
+def signal_limits(cfg, signal):
+    # A PAPER session can ask for stricter risk limits within the private authorization.
+    loss = decimal(signal["max_loss_usdt"], positive=True)
+    cooldown = signal["cooldown_seconds"]
+    if type(cooldown) is not int or cooldown < 0:
+        raise VenueError("INVALID_SIGNAL_COOLDOWN")
+    return replace(
+        cfg,
+        max_loss_usdt=str(min(loss, D(cfg.max_loss_usdt))),
+        cooldown_seconds=max(cooldown, cfg.cooldown_seconds),
+    )
+
+
 def execution_id(cfg, request):
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", request):
         raise ValueError("Use a short alphanumeric intent ID")
@@ -471,7 +571,12 @@ def parser():
     )
     p.add_argument("--config", required=True, type=Path)
     cmd = p.add_subparsers(dest="command", required=True)
-    cmd.add_parser("check", help="Check deployed contract, venue identity, fees and inventory")
+    check = cmd.add_parser("check", help="Check deployed contract, venue identity, fees and inventory")
+    check.add_argument(
+        "--verify-order-access",
+        action="store_true",
+        help="Validate both IOC sides using the non-matching Global orderTest endpoint",
+    )
     start = cmd.add_parser(
         "start", help="Attempt one bounded funded plan after fresh quotes and private preflight"
     )
@@ -483,6 +588,15 @@ def parser():
     auto.add_argument("--session", required=True)
     auto.add_argument("--wait-seconds", default=60, type=int, choices=range(1, 121), metavar="1..120")
     auto.add_argument("--confirm-funded", action="store_true", required=True)
+    watch = cmd.add_parser("watch", help="Supervise a bounded private window of eligible AI decisions")
+    watch.add_argument("--paper-db", required=True, type=Path)
+    watch.add_argument("--session", required=True)
+    watch.add_argument("--watch-id", required=True, help="Reuse this window ID after a restart")
+    watch.add_argument(
+        "--duration-seconds", required=True, type=int, choices=range(1, 86401), metavar="1..86400"
+    )
+    watch.add_argument("--max-new-plans", required=True, type=int, choices=range(1, 101), metavar="1..100")
+    watch.add_argument("--confirm-funded", action="store_true", required=True)
     manual = cmd.add_parser(
         "reconcile-manual", help="Verify a separate operator IOC hedge for a stopped residual"
     )
@@ -495,15 +609,26 @@ def parser():
 def main(argv=None):
     args = parser().parse_args(argv)
     cfg = Config.load(args.config)
+    if args.command == "status":
+        journal = Path(cfg.journal)
+        if not journal.is_file():
+            raise VenueError("UNKNOWN_INTENT_ID")
+        if journal.stat().st_mode & 0o077:
+            raise ValueError("Operator journal must be owner-only")
+        with closing(sqlite3.connect(journal.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            p = load(db, execution_id(cfg, args.id))
+        if p is None:
+            raise VenueError("UNKNOWN_INTENT_ID")
+        if p["identity"] != cfg.identity():
+            raise VenueError("LIVE_PLAN_IDENTITY_MISMATCH")
+        print(json.dumps(p, indent=2))
+        return
     with locked_journal(cfg.journal) as db:
         p = load(db, execution_id(cfg, args.id)) if hasattr(args, "id") else None
-        if args.command == "status":
-            if p is None:
-                raise VenueError("UNKNOWN_INTENT_ID")
-            print(json.dumps(p, indent=2))
-            return
         if args.command in ("resume", "reconcile-manual") and p is None:
             raise VenueError("UNKNOWN_INTENT_ID")
+        if p is not None and p["identity"] != cfg.identity():
+            raise VenueError("LIVE_PLAN_IDENTITY_MISMATCH")
         if args.command == "start" and p is not None:
             raise VenueError("INTENT_ID_ALREADY_EXISTS_USE_RESUME")
         dex = FundedDex(cfg)
@@ -529,69 +654,77 @@ def main(argv=None):
                 if args.command == "check":
                     dex.verify("latest")
                     validate_identity(rpc, cfg.asset, time.monotonic() + 30)
-                    for buying in (True, False):
-                        spot.inventory(cfg.asset, buying)
-                    base, quote = dex.inventory("latest")
-                    print(
-                        json.dumps(
-                            dict(
-                                state="CHECKED",
-                                asset=cfg.asset,
-                                dex_available_base=base,
-                                dex_available_quote=quote,
-                            )
-                        )
-                    )
+                    frame = observe(cfg.asset, books, rpc, rules, {}, time.monotonic() + 12, {})
+                    report = funded_preflight(cfg, dex, spot, frame, rules, tick, args.verify_order_access)
+                    print(json.dumps(report, indent=2))
+                    if report["state"] != "CHECKED":
+                        raise SystemExit(2)
                     return
                 if args.command == "reconcile-manual":
                     reconcile_manual(db, p, cfg, spot, args.client_id)
-                if args.command in ("start", "auto"):
-                    validate_identity(rpc, cfg.asset, time.monotonic() + 30)
-                    dex.verify("latest")
-                    signal = None
-                    confirm_signal = None
-                    if args.command == "auto":
-                        if args.paper_db.resolve() == Path(cfg.journal).resolve():
-                            raise ValueError("Separate PAPER and funded journals are required")
-                        until = time.monotonic() + args.wait_seconds
-                        while time.monotonic() < until:
-                            signal = read_signal(args.paper_db, args.session, cfg.asset, now_ms())
-                            if signal:
-                                break
-                            time.sleep(0.25)
-                        if not signal:
-                            print(json.dumps({"state": "WAIT", "reason": "NO_FRESH_ELIGIBLE_MODEL_DECISION"}))
-                            return
-                        args.id = "ai-" + signal["paper_plan"]
-                        print(json.dumps({"operator_intent": args.id, "session": args.session}), flush=True)
-                        if load(db, execution_id(cfg, args.id)):
-                            raise VenueError("INTENT_ID_ALREADY_EXISTS_USE_RESUME")
-                        args.direction, args.notional = signal["direction"], signal["notional"]
 
-                        def confirm_signal():
+                def dispatch(request, direction, notional, signal=None, check_window=None):
+                    def authorize():
+                        if check_window:
+                            check_window()
+                        if signal:
                             current = read_signal(
                                 args.paper_db, args.session, cfg.asset, now_ms(), signal["paper_plan"]
                             )
                             if current != signal:
                                 raise VenueError("PAPER_SIGNAL_EXPIRED_OR_CHANGED")
 
-                    p = prepare(
-                        cfg,
-                        args.id,
-                        args.direction,
-                        args.notional,
-                        dex,
-                        spot,
-                        books,
-                        rpc,
-                        rules,
-                        tick,
-                        signal,
+                    authorize()
+                    validate_identity(rpc, cfg.asset, time.monotonic() + 30)
+                    dex.verify("latest")
+                    limits = signal_limits(cfg, signal) if signal else cfg
+                    plan = prepare(
+                        limits, request, direction, notional, dex, spot, books, rpc, rules, tick, signal
                     )
-                    if confirm_signal:
-                        confirm_signal()
-                    reserve(db, p, cfg)
-                    send_dex(db, p, dex, confirm_signal=confirm_signal)
+                    authorize()
+                    reserve(db, plan, limits)
+                    send_dex(db, plan, dex, confirm_signal=authorize)
+                    return plan
+
+                if args.command == "watch":
+                    result = supervise(
+                        db,
+                        cfg,
+                        args,
+                        lambda req: execution_id(cfg, req),
+                        lambda: read_signal(args.paper_db, args.session, cfg.asset, now_ms()),
+                        lambda req, signal, guard: dispatch(
+                            req, signal["direction"], signal["notional"], signal, guard
+                        ),
+                        lambda plan: advance(db, plan, cfg, dex, spot, books, tick, rules),
+                        lambda plan: save(db, plan, "ABORTED", "RESTART_BEFORE_SIGNED_HASH"),
+                        eligible=lambda signal: available_loss(db, signal_limits(cfg, signal)),
+                        notify=lambda event: print(json.dumps(event), flush=True),
+                    )
+                    print(json.dumps(result), flush=True)
+                    if result["state"] != "COMPLETE":
+                        raise SystemExit(2)
+                    return
+                if args.command == "start":
+                    p = dispatch(args.id, args.direction, args.notional)
+                elif args.command == "auto":
+                    if args.paper_db.samefile(cfg.journal):
+                        raise ValueError("Separate PAPER and funded journals are required")
+                    until = time.monotonic() + args.wait_seconds
+                    signal = None
+                    while time.monotonic() < until:
+                        signal = read_signal(args.paper_db, args.session, cfg.asset, now_ms())
+                        if signal:
+                            break
+                        time.sleep(0.25)
+                    if not signal:
+                        print(json.dumps({"state": "WAIT", "reason": "NO_FRESH_ELIGIBLE_MODEL_DECISION"}))
+                        return
+                    request = "ai-" + signal["paper_plan"]
+                    print(json.dumps({"operator_intent": request, "session": args.session}), flush=True)
+                    if load(db, execution_id(cfg, request)):
+                        raise VenueError("INTENT_ID_ALREADY_EXISTS_USE_RESUME")
+                    p = dispatch(request, signal["direction"], signal["notional"], signal)
                 elif p["state"] == "PREPARED":
                     save(db, p, "ABORTED", "RESTART_BEFORE_SIGNED_HASH")
                 end = time.monotonic() + 60

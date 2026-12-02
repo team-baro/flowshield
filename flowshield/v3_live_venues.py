@@ -92,7 +92,10 @@ class GlobalSpot:
         )
         # Trade-account key belongs to the specified account; master keys should not be used.
         endpoint = "/api/v1/spot/orderTest" if test_only else "/api/v1.1/spot/order"
-        return self.request("POST", endpoint, **fields)
+        response = self.request("POST", endpoint, **fields)
+        if test_only and response != {}:
+            raise VenueError("UNRECOGNIZED_GLOBAL_ORDER_TEST_RESPONSE")
+        return response
 
     def reconcile(self, attempt):
         order = self.request(
@@ -209,6 +212,9 @@ class FundedDex(RpcTransport):
                 raise VenueError("EXECUTOR_MISMATCH_" + key)
         if self._getter("maxQuoteInput", "uint256", tag) > self.cfg.cap_quote_raw:
             raise VenueError("DEPLOYED_QUOTE_CAP_EXCEEDS_OPERATOR_POLICY")
+
+    def native_balance(self, tag):
+        return int(self._request("eth_getBalance", [self.operator, tag]), 16)
 
     def inventory(self, tag):
         values = []

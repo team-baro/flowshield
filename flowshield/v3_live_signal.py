@@ -66,6 +66,8 @@ def read_signal(path, session, asset, now, plan_id=None):
             return None
         return dict(
             session=session,
+            max_loss_usdt=cfg["max_loss"],
+            cooldown_seconds=cfg["cooldown_seconds"],
             paper_plan=plan["id"],
             candidate_id=plan["candidate_id"],
             model=decision["model"],
