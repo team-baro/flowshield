@@ -48,7 +48,7 @@ flowchart TD
 
 The built-in selector learns the historical difference between rechecked and settled outcomes from earlier baseline trades for each asset and direction. On a cold start it can wait. The deterministic risk engine owns quantities, inventory checks and execution limits. The ledger keeps the selected candidate and its later recheck together. [Engine](flowshield/v3_engine.py) and [selector](flowshield/v3_selector.py)
 
-The public deployment runs a TypeScript Next.js frontend on Vercel and FastAPI on Railway. One persistent SQLite WAL volume supports a single application instance. The private operator CLI uses a separate journal and signer. Mainnet executor deployment, a funded swap receipt and an authenticated Global hedge fill are pending. The Solidity and signing paths have been exercised on local Anvil. [Operator guide](docs/operator-guide.md), [private execution guide](docs/v0.3-live.md) and [acceptance review](docs/spec-coverage.md)
+The public deployment runs a TypeScript Next.js frontend on Vercel and FastAPI on Railway. One persistent SQLite WAL volume supports a single application instance. Dashboard opens the active live-data PAPER window while the collector is running. Its independent [Funded results](https://flowshield-three.vercel.app/dashboard?view=live) view serves receipt-verified team executions when published. In Workspace ask `Show funded P&L` to read the same evidence. The private operator CLI uses a separate journal and signer. Mainnet executor deployment, a funded swap receipt and an authenticated Global hedge fill are pending. The Solidity and signing paths have been exercised on local Anvil. [Operator guide](docs/operator-guide.md), [step-by-step funded setup](https://flowshield-three.vercel.app/docs/funded-setup), [private execution guide](docs/v0.3-live.md) and [acceptance review](docs/spec-coverage.md)
 
 ## Run the demo locally
 
@@ -73,7 +73,7 @@ Open the [local workspace](http://127.0.0.1:3000/). Seeding creates the recorded
 uv run python -m flowshield.v3_runner paper --session live-demo --seconds 60 --interval 5
 ```
 
-Use a new session ID for a new window. Reusing the ID of a completed run returns its existing ledger. A completed collection window can contain unsettled trades. Check the open position and residual before reading settled P&L. [Session modes](https://flowshield-three.vercel.app/docs/session-modes)
+For another window using the same inventory, add `--continue-from live-demo` and a new session ID. Continuous collection, restart recovery and the disk budget are described in the [operator guide](docs/operator-guide.md). Reusing the ID of a completed run returns its existing ledger. A completed collection window can contain unsettled trades. Check the open position and residual before reading settled P&L. [Session modes](https://flowshield-three.vercel.app/docs/session-modes)
 
 ### Verify the build and replay
 

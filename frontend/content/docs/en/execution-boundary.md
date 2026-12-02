@@ -42,3 +42,7 @@ uv run --locked python -m flowshield.v3_live --help
 ```
 
 The repository's `docs/v0.3-live.md` lists the private operator configuration, preflight checks, execution limits and recovery procedure. For the public demonstration, open the synthetic lab and inspect a partial hedge or timeout in **Decision ledger**. [Hedge lab](/dashboard?run=hedge-lab&view=ledger)
+
+## Inspect funded evidence
+
+Open [Funded results](/dashboard?view=live) for the operator's latest verified settlements. Expand a trade to inspect its source, swap transaction, IOC fees, remaining base and native HSK gas. P&L after gas uses the reported gas valuation bound. The publication timestamp identifies when the private verifier last checked both venues. Ask Workspace `Show funded P&L` to query the same data. Before the first publication the page reports that no evidence has been published.

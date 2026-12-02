@@ -42,6 +42,6 @@ With the [local web server running](operator-guide.md), open the [legacy workspa
 
 ## Original evidence still needed
 
-The handoff reported separate 300-observation ETH/BTC experiments. The original sandbox runner and raw logs were unavailable when the repository was created. The bundled ETH/BTC capture documents its own bytes, window and outcomes. Per-fill balance snapshots, the legacy timing profile and first-fill notification delivery also have outstanding acceptance work. The [specification review](spec-coverage.md) lists the individual gaps and the evidence needed to close each one.
+The handoff reported separate 300-observation ETH/BTC experiments. The original sandbox runner and raw logs were unavailable when the repository was created. The bundled ETH/BTC capture documents its own bytes, window and outcomes. New v3 fills include balance snapshots. The legacy historical replay has an explicit timing profile. The [specification review](spec-coverage.md) lists the individual gaps and the evidence needed to close each one.
 
 The decisions above preserve the two design inputs and the official competition context. [Original handoff](https://manus.im/share/file/ddad3b27-272c-46d8-82c8-174185192715) | [Revised handoff](https://manus.im/share/file/5ac8c081-8f64-4357-ab00-c754b5fae999) | [Track 1 brief](https://dorahacks.io/hackathon/hskchainseoul/detail)

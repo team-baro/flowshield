@@ -58,6 +58,11 @@ export const guides: readonly GuideInfo[] = [
     group: "shipping",
   },
   {
+    slug: "funded-setup", label: t("docs.guide.funded.label"), title: t("docs.guide.funded.title"),
+    description: t("docs.guide.funded.description"),
+    group: "shipping",
+  },
+  {
     slug: "deployment-security", label: t("docs.guide.deployment.security.label"), title: t("docs.guide.deployment.security.label"),
     description: t("docs.guide.deployment.security.description"),
     group: "shipping",
