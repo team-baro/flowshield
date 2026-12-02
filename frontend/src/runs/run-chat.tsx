@@ -226,9 +226,9 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
         )}
       >
         {empty && (
-          <header className="fs-enter mx-auto mb-6 max-w-xl text-center sm:mb-8">
+          <header className="fs-enter mx-auto mb-6 w-full max-w-3xl text-center sm:mb-8">
             <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">Ask FlowShield</h1>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+            <p className="mx-auto mt-2 text-base leading-6 text-muted-foreground md:text-lg md:leading-7">
               Explore ETH and BTC positions, trading decisions and hedge execution.
             </p>
           </header>

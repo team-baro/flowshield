@@ -348,9 +348,9 @@ export function ChatPanel({ dashboard, chat, onEvidence, onApplied }: {
         empty ? "flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto pt-4 pb-[max(4.5rem,calc(1rem+env(safe-area-inset-bottom)))]"
           : "shrink-0 pt-2 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:pb-5")}>
         {empty && (
-          <header className="fs-enter mx-auto mb-6 w-full max-w-xl text-center sm:mb-8">
+          <header className="fs-enter mx-auto mb-6 w-full max-w-2xl text-center sm:mb-8">
             <h1 className="text-3xl font-semibold tracking-tight sm:text-[2rem]">Ask FlowShield</h1>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+            <p className="mx-auto mt-2 max-w-2xl text-base leading-6 text-muted-foreground sm:text-lg sm:leading-7">
               Explore HSK positions, trading decisions and their market evidence.
             </p>
           </header>
