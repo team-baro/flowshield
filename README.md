@@ -2,9 +2,11 @@
 
 FlowShield is a conversational, inventory-based trading agent for **HashKey Chain Seoul, Track 1 — AI Agent Trading**. It watches ETH and BTC on HSKSwap and HashKey Global, prices both legs at the same quantity, and decides whether the spread survives fees, slippage and gas. Ask about a position, inspect the decision behind it, or change a risk limit and replay the same market window.
 
-**[Open the workspace](https://flowshield-three.vercel.app/)  |  [Watch the 48-second demo](https://flowshield-three.vercel.app/trading-demo.mp4)  |  [Read the interactive guide](https://flowshield-three.vercel.app/docs/dex-first-trading)**
+**[Open the workspace](https://flowshield-three.vercel.app/)  |  [Watch the 1:46 demo](https://flowshield-three.vercel.app/trading-demo.mp4)  |  [Read the interactive guide](https://flowshield-three.vercel.app/docs/dex-first-trading)**
 
-The public app uses real market feeds and paper execution. It opens without a login or wallet. The screen below shows a recorded BTC position and a proposed change to the order cap. The user can review the change before it takes effect.
+Start with the [judge walkthrough and submission links](docs/submission.md). The public app uses real market feeds and labels paper execution. The Solidity executor also completed a standalone swap on HashKey public testnet. [Confirmed HSKSwap transaction](https://testnet-explorer.hskchain.net/tx/0xf97ba30c63fec22491ae6339a79a927dd41f490b5cca54499602faf07a87b28d)
+
+It opens without a login or wallet. The screen below shows a recorded BTC position and a proposed change to the order cap. The user can review the change before it takes effect.
 
 [![FlowShield workspace answering a BTC inventory question and asking the user to confirm a 25 USDT position cap](frontend/public/docs-media/workspace.png)](https://flowshield-three.vercel.app/runs/market-replay)
 
@@ -48,7 +50,7 @@ flowchart TD
 
 The built-in selector learns the historical difference between rechecked and settled outcomes from earlier baseline trades for each asset and direction. On a cold start it can wait. The deterministic risk engine owns quantities, inventory checks and execution limits. The ledger keeps the selected candidate and its later recheck together. [Engine](flowshield/v3_engine.py) and [selector](flowshield/v3_selector.py)
 
-The public deployment runs a TypeScript Next.js frontend on Vercel and FastAPI on Railway. One persistent SQLite WAL volume supports a single application instance. Dashboard opens the active live-data PAPER window while the collector is running. Its independent [Funded results](https://flowshield-three.vercel.app/dashboard?view=live) view serves receipt-verified team executions when published. In Workspace ask `Show funded P&L` to read the same evidence. The private operator CLI uses a separate journal and signer. Mainnet executor deployment, a funded swap receipt and an authenticated Global hedge fill are pending. The Solidity and signing paths have been exercised on local Anvil. [Operator guide](docs/operator-guide.md), [step-by-step funded setup](https://flowshield-three.vercel.app/docs/funded-setup), [private execution guide](docs/v0.3-live.md) and [acceptance review](docs/spec-coverage.md)
+The public deployment runs a TypeScript Next.js frontend on Vercel and FastAPI on Railway. One persistent SQLite WAL volume supports a single application instance. Dashboard opens the active live-data PAPER window while the collector is running. Its independent [Funded results](https://flowshield-three.vercel.app/dashboard?view=live) view serves receipt-verified team executions when published. In Workspace ask `Show funded P&L` to read the same evidence. The private operator CLI uses a separate journal and signer. Mainnet executor deployment, a funded swap receipt and an authenticated Global hedge fill are pending. The signing path was exercised on local Anvil and on public testnet. The testnet dashboard links the confirmed standalone swap and both strategy executor deployments. [Operator guide](docs/operator-guide.md), [step-by-step funded setup](https://flowshield-three.vercel.app/docs/funded-setup), [private execution guide](docs/v0.3-live.md) and [acceptance review](docs/spec-coverage.md)
 
 ## Run the demo locally
 
