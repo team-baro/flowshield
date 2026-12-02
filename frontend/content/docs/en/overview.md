@@ -8,7 +8,7 @@ In the bundled market recording the zero-delay AI account sold **0.00083 BTC on 
 
 1. Open **Decision ledger**, choose **AI ladder** and **0 s**, and select the BTC plan starting with `ccf3267`.
 2. Expand **Candidate selection** and **Fresh quote recheck**. The recheck used HashKey block 30,929,504.
-3. Read the plan timeline to see when the paper DEX fill occurred and which exchange book supported the hedge. [1:36 narrated and captioned walkthrough](/trading-demo.mp4)
+3. Read the plan timeline to see when the paper DEX fill occurred and which exchange book supported the hedge. [1:36 captioned walkthrough](/trading-demo.mp4)
 
 ## Try the agent
 

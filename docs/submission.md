@@ -13,7 +13,7 @@ The conversational workspace lets a user inspect a position and adjust the posit
 
 ## Demo walkthrough
 
-The 96-second English video includes narration, captions and visible pointer interactions. The public dashboard and source are available without an account.
+The 96-second English video includes captions and visible pointer interactions. The public dashboard and source are available without an account.
 
 | Time | What to inspect |
 | --- | --- |
