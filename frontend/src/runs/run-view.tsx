@@ -5,13 +5,13 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, ChartNoAxesCombined, ClipboardList, LayoutGrid, PanelLeft, RotateCcw } from "lucide-react";
+import { BookOpen, ChartNoAxesCombined, ClipboardList, LayoutGrid, ReceiptText, PanelLeft, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SiteNav } from "@/site-nav";
-import { ApiError, fetchJson, parseSessionId } from "@/types";
+import { ApiError, fetchJson, parseSessionId, withSessionQuery } from "@/types";
 import { MarketPicker, preferredRun } from "./run-directory";
 import { RunChat } from "./run-chat";
 import { RunEvidence, type Section } from "./run-evidence";
@@ -19,22 +19,32 @@ import { label, runApi, sendJson, type Run, type RunInfo } from "./types";
 
 const LegacyWorkspace = dynamic(() => import("@/trading-workspace").then((module) => module.TradingWorkspace));
 
+const LegacyDashboard = dynamic(() => import("@/dashboard-view").then((module) => module.DashboardView));
+const FundedResults = dynamic(() => import("./funded-results").then((module) => module.FundedResults));
+
+const FirstFillNotice = dynamic(() => import("./first-fill-notice").then((module) => module.FirstFillNotice));
+
 const sections = [
   { id: "overview", title: t("runs.navigation.overview"), icon: LayoutGrid },
   { id: "strategies", title: t("runs.strategy.comparison"), icon: ChartNoAxesCombined },
   { id: "ledger", title: t("runs.navigation.ledger"), icon: ClipboardList },
+  { id: "live", title: t("runs.funded.title"), icon: ReceiptText },
 ] as const;
 
 export function RunView({
   id: requestedId,
+  legacySession,
   view,
   section = "overview",
   initialEvent,
+  initialPlan,
 }: {
   id?: string;
+  legacySession?: string;
   view: "chat" | "dashboard";
-  section?: Section;
+  section?: Section | "live";
   initialEvent?: number;
+  initialPlan?: string;
 }) {
   const router = useRouter();
   const [run, setRun] = useState<Run | null>(null);
@@ -50,11 +60,11 @@ export function RunView({
   const refresh = useCallback(() => setRetry((i) => i + 1), []);
   const [selectedId, setSelectedId] = useState<string>();
   const id = requestedId ?? selectedId;
-  const path = id ? runApi(id) : undefined;
-  const dashboardHref = id ? "/dashboard?run=" + encodeURIComponent(id) : "/dashboard";
-  const sectionHref = (key: Section) => dashboardHref + (id ? "&" : "?") + "view=" + key;
+  const funded = section === "live";
+  const path = id && !funded ? runApi(id) : undefined;
+  const sectionHref = (key: Section | "live") => withSessionQuery("/dashboard?view=" + key, legacySession, id);
   useEffect(() => {
-    if (id) return;
+    if (id || funded) return;
     const request = new AbortController();
     fetchJson<{ items: RunInfo[] }>("/api/v3/sessions", { signal: request.signal })
       .then(({ items }) => {
@@ -74,7 +84,7 @@ export function RunView({
         else setError(cause instanceof Error ? cause.message : t("runs.directory.unavailable"));
       });
     return () => request.abort();
-  }, [id, retry]);
+  }, [id, funded, retry]);
 
   useEffect(() => {
     if (!path) return;
@@ -120,7 +130,7 @@ export function RunView({
     }
   }
 
-  if (legacy) return <LegacyWorkspace />;
+  if (legacy && !funded) return view === "dashboard" ? <LegacyDashboard section={section} /> : <LegacyWorkspace />;
 
   const menu = (
     <div className="flex h-full min-h-0 flex-col">
@@ -142,12 +152,12 @@ export function RunView({
           );
         })}
         <Button variant="ghost" size="sm" className="justify-start" asChild>
-          <Link href={"/docs/dex-first-trading" + (id ? "?run=" + encodeURIComponent(id) : "")}>
+          <Link href={withSessionQuery("/docs/dex-first-trading", legacySession, id)}>
             <BookOpen />
             {t("runs.navigation.guide")}
           </Link>
         </Button>
-        {run && (
+        {!funded && run && (
           <div className="mt-5 grid gap-3 border-t px-2 pt-4 text-xs">
             <dl className="grid gap-3">
               <div>
@@ -170,7 +180,7 @@ export function RunView({
         )}
       </div>
       <div className="border-t p-3">
-        <MarketPicker key={id} id={id} modern dashboard={view === "dashboard"} />
+        <MarketPicker key={id ?? legacySession} id={id ?? legacySession} modern={!legacySession || Boolean(id)} dashboard={view === "dashboard"} />
       </div>
     </div>
   );
@@ -180,6 +190,7 @@ export function RunView({
       <SiteNav
         current={view}
         run={id}
+        session={legacySession}
         currentHref={view === "dashboard" ? sectionHref(section) : undefined}
         leading={
           <>
@@ -207,7 +218,7 @@ export function RunView({
           </>
         }
         trailing={
-          run && (
+          !funded && run && (
             <Badge variant="outline" className="hidden sm:inline-flex">
               {t("runs.navigation.modeStatus", { mode: label(run.mode), status: label(run.status) })}
             </Badge>
@@ -234,7 +245,7 @@ export function RunView({
           </SheetContent>
         </Sheet>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {error && (
+          {!funded && error && (
             <div role="alert" className="flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm">
               {error}
               <Button size="sm" variant="outline" onClick={refresh}>
@@ -252,6 +263,8 @@ export function RunView({
               refresh={refresh}
               onInteract={() => { chatInteracted.current = true; }}
             />
+          ) : funded ? (
+            <FundedResults />
           ) : !run ? (
             !error && (
               <div role="status" aria-label={t("runs.directory.openingMarket")} className="m-auto w-full max-w-2xl px-4">
@@ -270,18 +283,29 @@ export function RunView({
                   <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                     {sections.find((s) => s.id === section)?.title}
                   </h1>
+                  {run.open_plan_count != null && run.open_plan_count > 0 && (
+                    <p className="mt-2 text-sm font-medium" role="status">
+                      {run.exposure_status === "SUSPENDED"
+                        ? t("runs.exposure.suspended", { count: run.open_plan_count })
+                        : t("runs.exposure.open", { count: run.open_plan_count })}
+                    </p>
+                  )}
                   <p className="mt-1 break-all text-sm text-muted-foreground">{id}</p>
                 </header>
+                {run.source === "live" && run.mode === "PAPER" && (
+                  <FirstFillNotice key={run.id} id={run.id} />
+                )}
                 <Button asChild variant="outline" size="sm" className="w-fit">
                   <a download={"flowshield-" + run.id + "-results.json"} href={path + "/results"}>
                     {t("runs.results.download")}
                   </a>
                 </Button>
                 <RunEvidence
-                  key={section + "/" + initialEvent}
+                  key={section + "/" + initialEvent + "/" + initialPlan}
                   run={run}
                   section={section}
                   initialEvent={initialEvent}
+                  initialPlan={initialPlan}
                 />
               </div>
             </main>

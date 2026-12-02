@@ -104,3 +104,51 @@ def test_live_market_read_is_scoped_to_supported_assets(api, monkeypatch):
     assert api.get("/api/v3/market/ETH").json() == {"status": "ok", "asset": "ETH"}
     assert api.get("/api/v3/market/OTHER").status_code == 422
     assert observed == ["ETH"]
+
+
+def test_funded_question_uses_public_evidence_and_keeps_paper_state(api, monkeypatch):
+    from flowshield import v3_funded_evidence as funded
+
+    question = {"message": "Show funded ETH trades and P&L"}
+    def ask(prompt=question):
+        response = api.post(ROOT + "/chat", json=prompt)
+        assert response.is_success and "proposal" not in response.json()
+        return response.json()["text"]
+
+    def broken():
+        raise funded.EvidenceUnavailable()
+
+    monkeypatch.setattr(funded, "read_public_results", broken)
+    assert "snapshot is unavailable" in ask()
+    monkeypatch.setattr(funded, "read_public_results", lambda: {"status": "unpublished"})
+    assert "No funded execution results have been published" in ask()
+    rows = [
+        {"asset": "ETH", "quantity": "0.001", "quote_cash_pnl": "0.44512",
+         "pnl_after_gas_bound": "0.31234", "settled_ms": 1000, "cex_fills": 1,
+         "transaction_hash": "0x" + "a" * 64},
+        {"asset": "BTC", "quantity": "0.001", "quote_cash_pnl": "12",
+         "pnl_after_gas_bound": "-1", "settled_ms": 1200, "cex_fills": 2,
+         "transaction_hash": "0x" + "b" * 64},
+    ]
+    snapshot = {"status": "published", "as_of_ms": 1500, "trades": []}
+    monkeypatch.setattr(funded, "read_public_results", lambda: snapshot)
+    assert "no reconciled pairs for ETH" in ask()
+    snapshot["trades"] = rows
+    answer = ask()
+    assert "0.44512 USDT" in answer and "0.31234 USDT" in answer
+    assert rows[0]["transaction_hash"] in answer and rows[1]["transaction_hash"] not in answer
+    assert answer == api.get(ROOT + "/chat").json()["messages"][-1]["text"]
+    assert "open positions are private" in ask({"message": "What are the live positions?"})
+    snapshot["positions"] = [{
+        "asset": "ETH", "contract": "0x" + "c" * 40, "observed_ms": 1200,
+        "dex_spendable_base": "0.25", "dex_spendable_usdt": "0.92", "cex_available_base": "0.11",
+        "cex_available_usdt": "0.55", "open_intents": [
+            {"state": "CEX_UNKNOWN", "residual_base": None}, {"state": "HEDGE_PENDING", "residual_base": "-0.003"}
+        ],
+    }]
+    inventory = ask({"message": "Show funded ETH balances"})
+    assert "0.25 ETH and 0.92 USDT" in inventory and "0.11 ETH and 0.55 USDT" in inventory
+    assert "residual unknown" in inventory and "signed residual -0.003 ETH" in inventory
+    assert "no funded inventory snapshot for BTC" in ask({"message": "Show funded BTC balances"})
+    assert "Funded execution snapshot" not in ask({"message": "Show positions and P&L"})
+    assert api.get(ROOT).json()["version"] == 1

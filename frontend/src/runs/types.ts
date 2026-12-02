@@ -37,6 +37,7 @@ export interface TradePlan {
   state: string;
   direction: string;
   quantity: string;
+  dex_success_ms?: number;
   expected_profit: string;
   settled_pnl: string | null;
   residual: string;
@@ -85,6 +86,8 @@ export interface QuoteFrame {
 }
 
 export interface Run extends RunInfo {
+  exposure_status?: "CLEAR" | "SUSPENDED" | "OPEN";
+  open_plan_count?: number;
   version: number;
   settings: RunSettings;
   accounts: ComparisonAccount[];

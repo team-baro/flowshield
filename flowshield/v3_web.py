@@ -2,6 +2,7 @@
 
 import json
 import re
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Annotated
 from uuid import uuid4
@@ -11,6 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .i18n import t, trade_label
 from .v3_engine import V3Engine, valid_settings
+from .v3_scenarios import scenario_answer
+from .v3_notifications import notification_routes
 
 Session = Annotated[str, Path(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$")]
 
@@ -69,8 +72,82 @@ def settings_request(text, settings):
     return None
 
 
+def funded_inventory(publication, assets):
+    if "positions" not in publication:
+        return [t("run.funded.positions")]
+    entries = [item for item in publication["positions"] if item["asset"] in assets]
+    if not entries:
+        return [t("run.funded.noInventory", assets=", ".join(assets))]
+    lines = []
+    for item in entries:
+        time = datetime.fromtimestamp(item["observed_ms"] // 1000, timezone.utc)
+        lines.append(t("run.funded.inventory", asset=item["asset"], time=time.strftime("%Y-%m-%d %H:%M:%S"),
+                       dex_base=item["dex_spendable_base"], dex_quote=item["dex_spendable_usdt"],
+                       cex_base=item["cex_available_base"], cex_quote=item["cex_available_usdt"],
+                       count=len(item["open_intents"]), contract=item["contract"]))
+        for intent in item["open_intents"]:
+            residual = intent["residual_base"]
+            exposure = t("run.funded.unknownResidual") if residual is None else t(
+                "run.funded.residual", quantity=residual, asset=item["asset"])
+            lines.append(t("run.funded.intent", state=trade_label(intent["state"]), exposure=exposure))
+    lines.append(t("run.funded.sharedBalances"))
+    return lines
+
+
+def funded_answer(assets, asks_for_positions):
+    from .v3_funded_evidence import EvidenceUnavailable, read_public_results
+
+    lines = []
+    try:
+        publication = read_public_results()
+    except EvidenceUnavailable:
+        return "\n".join([*lines, t("run.funded.unavailable")])
+    if publication["status"] == "unpublished":
+        if asks_for_positions:
+            lines.append(t("run.funded.positions"))
+        return "\n".join([*lines, t("run.funded.unpublished")])
+    try:
+        as_of = datetime.fromtimestamp(publication["as_of_ms"] // 1000, timezone.utc)
+        if asks_for_positions:
+            lines.extend(funded_inventory(publication, assets))
+    except (OverflowError, OSError, ValueError):
+        return "\n".join([*lines, t("run.funded.unavailable")])
+    lines.append(t("run.funded.published", time=as_of.strftime("%Y-%m-%d %H:%M:%S")))
+    trades = [trade for trade in publication["trades"] if trade["asset"] in assets]
+    if not trades:
+        return "\n".join([*lines, t("run.funded.empty", assets=", ".join(assets))])
+    lines.append(t(
+        "run.funded.total", count=len(trades), assets=", ".join(assets),
+        before=sum(Decimal(item["quote_cash_pnl"]) for item in trades),
+        after=sum(Decimal(item["pnl_after_gas_bound"]) for item in trades),
+    ))
+    latest = max(trades, key=lambda trade: trade["settled_ms"])
+    lines.append(t(
+        "run.funded.latest", quantity=latest["quantity"], asset=latest["asset"],
+        fills=latest["cex_fills"], tx=latest["transaction_hash"],
+    ))
+    return "\n".join(lines)
+
+
 def summarize(snap, message):
     text = message.lower()
+    assets = [a for a in ("ETH", "BTC") if re.search(rf"\b{a.lower()}\b", text)] or [
+        "ETH",
+        "BTC",
+    ]
+    execution_query = re.search(
+        r"\b(?:trades?|fills?|orders?|executions?|results?|receipts?|positions?|balances?|inventory|"
+        r"performance|profits?|loss(?:es)?|pnl)\b|p&l", text
+    )
+    explicit_funding = re.search(r"\b(?:funded|mainnet|real money|real-money)\b", text)
+    live_results = re.search(r"\b(?:live|actual|real) (?:trading |trade |execution )?(?:trades?|fills?|"
+                             r"orders?|executions?|results?|receipts?|positions?|balances?|profits?|pnl|p&l)\b", text)
+    if execution_query and (explicit_funding or live_results):
+        asks_for_positions = re.search(r"\b(?:positions?|balances?|inventory)\b", text) is not None
+        return funded_answer(assets, asks_for_positions)
+    scenario = scenario_answer(snap, text, assets)
+    if scenario is not None:
+        return scenario
     settings = snap["settings"]
     if any(
         k in text
@@ -84,10 +161,6 @@ def summarize(snap, message):
             loss=settings["max_loss"],
             assets=", ".join(settings["assets"]) or t("common.none"),
         )
-    assets = [a for a in ("ETH", "BTC") if re.search(rf"\b{a.lower()}\b", text)] or [
-        "ETH",
-        "BTC",
-    ]
     selected = [
         a for a in snap["accounts"] if a["asset"] in assets and a["delay_seconds"] == 0
     ]
@@ -209,6 +282,7 @@ def router_for(path):
         CREATE INDEX IF NOT EXISTS v3_dialogue_history ON v3_dialogue(session,visitor,id);
         """)
     router = APIRouter(prefix="/api/v3/sessions")
+    router.include_router(notification_routes(engine))
 
     @router.get("")
     def sessions():

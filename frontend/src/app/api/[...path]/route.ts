@@ -25,6 +25,7 @@ interface Rule {
 
 const routes: Record<Method, Rule[]> = {
   GET: [
+    { path: /^v3\/funded\/results$/ },
     { path: /^v3\/sessions$/ },
     { path: /^v3\/market\/(?:ETH|BTC)$/ },
     { path: new RegExp("^" + run + "/plans/[a-f0-9]{32}$") },
@@ -39,6 +40,7 @@ const routes: Record<Method, Rule[]> = {
     { path: new RegExp("^" + scope + "/conversations/" + CONVERSATION + "$"), query: "before" },
   ],
   POST: [
+    { path: new RegExp("^" + run + "/notifications/(?:claim|ack)$") },
     { path: new RegExp("^" + run + "/(?:chat|confirm|replay)$") },
     { path: new RegExp("^" + scope + "/(?:chat|config/confirm|conversations)$") },
     { path: new RegExp("^" + scope + "/conversations/" + CONVERSATION + "/messages$") },
@@ -127,7 +129,7 @@ async function relay(method: Method, request: NextRequest, context: RouteContext
 
   const headers = new Headers({ Accept: "application/json" });
   let visitorCookie: string | undefined;
-  if (path[0] === "v3" && (path[3] === "chat" || path[3] === "confirm")) {
+  if (path[0] === "v3" && (path[3] === "chat" || path[3] === "confirm" || path[3] === "notifications")) {
     const secure = request.nextUrl.protocol === "https:";
     const name = secure ? "__Host-flowshield-visitor" : "flowshield-visitor";
     const previous = request.cookies.get(name)?.value;

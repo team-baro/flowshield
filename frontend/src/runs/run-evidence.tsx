@@ -47,9 +47,11 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
   const [record, setRecord] = useState<{ plan: TradePlan; events: RunEvent[] } | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const current = run.plans.find((plan) => plan.id === id);
   useEffect(() => {
     const request = new AbortController();
     setError("");
+    setRecord(null);
     fetchJson<{ plan: TradePlan; events: RunEvent[] }>(runApi(run.id) + "/plans/" + encodeURIComponent(id), {
       signal: request.signal,
     })
@@ -60,7 +62,7 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
         if (!request.signal.aborted) setError(cause instanceof Error ? cause.message : t("runs.plan.unavailable"));
       });
     return () => request.abort();
-  }, [run.id, id, attempt]);
+  }, [run.id, id, attempt, current?.state, current?.residual]);
   if (!record)
     return (
       <>
@@ -81,6 +83,17 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
       </>
     );
   const { plan, events } = record;
+  const unhedged: [string, string][] = [];
+  if (plan.dex_success_ms !== undefined && !plan.unknown_leg) {
+    const completed = plan.state === "COMPLETED";
+    const last = completed ? events.find((event) => event.kind === "COMPLETED")?.at_ms : run.market[plan.asset]?.recorded_ms;
+    if (last !== undefined && last >= plan.dex_success_ms && (completed || Number(plan.residual) > 0)) {
+      unhedged.push([
+        completed ? t("runs.plan.unhedgedDuration") : t("runs.plan.unhedgedObserved"),
+        t("runs.format.seconds", { value: ((last - plan.dex_success_ms) / 1000).toFixed(3) }),
+      ]);
+    }
+  }
   return (
     <>
       <DialogHeader>
@@ -115,6 +128,7 @@ function PlanDetails({ id, run }: { id: string; run: Run }) {
           [t("runs.plan.baseFee"), t("runs.format.quantity", { quantity: numberLabel(plan.fee_base, 8), asset: plan.asset })],
           [t("runs.plan.settingsVersion"), String(plan.version)],
           [t("runs.plan.hedgeDelay"), t("runs.format.seconds", { value: plan.delay_seconds })],
+          ...unhedged,
           [t("runs.plan.dexCash"), t("runs.format.usdt", { value: numberLabel(plan.dex_cash_delta, 6, true) })],
           [t("runs.plan.cexCash"), t("runs.format.usdt", { value: numberLabel(plan.cex_cash_delta, 6, true) })],
           [t("runs.plan.recheckedNet"), t("runs.format.usdt", { value: numberLabel(plan.rechecked_profit, 6, true) })],
@@ -183,16 +197,18 @@ export function RunEvidence({
   run,
   section,
   initialEvent,
+  initialPlan,
 }: {
   run: Run;
   section: Section;
   initialEvent?: number;
+  initialPlan?: string;
 }) {
   const [asset, setAsset] = useState("all");
   const [policy, setPolicy] = useState("all");
   const [delay, setDelay] = useState("0");
   const [detail, setDetail] = useState<string | RunEvent | null>(
-    () => run.events.find((e) => e.id === initialEvent) ?? null,
+    () => initialPlan ?? run.events.find((e) => e.id === initialEvent) ?? null,
   );
   const [ledgerTab, setLedgerTab] = useState<"plans" | "events">(initialEvent ? "events" : "plans");
   const assets = Array.from(new Set(run.accounts.map((a) => a.asset)));

@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import { runs as english } from "@/i18n/en/runs";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, ChartNoAxesCombined, CircleAlert, Gauge, LoaderCircle, Wallet } from "lucide-react";
+import { ArrowUp, ChartNoAxesCombined, CircleAlert, Gauge, LoaderCircle, ReceiptText, Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,6 +19,7 @@ const prompts = [
   { title: t("runs.chat.prompt.positions"), text: english["runs.chat.command.positions"], icon: Wallet },
   { title: t("runs.chat.prompt.lastDecision"), text: english["runs.chat.command.lastDecision"], icon: CircleAlert },
   { title: t("runs.chat.prompt.compare"), text: english["runs.chat.command.compare"], icon: ChartNoAxesCombined },
+  { title: t("runs.chat.prompt.funded"), text: english["runs.chat.command.funded"], icon: ReceiptText },
   { title: t("runs.chat.prompt.settings"), text: english["runs.chat.command.settings"], icon: Gauge },
 ];
 
