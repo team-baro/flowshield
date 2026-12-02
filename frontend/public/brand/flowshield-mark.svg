@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img">
+  <title>FlowShield</title>
+  <rect width="64" height="64" rx="15" fill="#151515"/>
+  <path fill="#fff" d="M11 14H53L46 22H20V29H33L26 37H21C23 41 26 44 30 47L25 52C16 45 11 38 11 28V14ZM38 27H52C51 37 44 46 34 52L29 47C36 43 40 39 42 35H31L38 27Z"/>
+</svg>

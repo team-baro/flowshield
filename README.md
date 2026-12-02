@@ -1,4 +1,4 @@
-# FlowShield
+<h1><img src="frontend/public/brand/flowshield-logo.svg" alt="FlowShield" width="213" height="48"></h1>
 
 FlowShield is a conversational, inventory-based trading agent for **HashKey Chain Seoul, Track 1 — AI Agent Trading**. It watches ETH and BTC on HSKSwap and HashKey Global, prices both legs at the same quantity, and decides whether the spread survives fees, slippage and gas. Ask about a position, inspect the decision behind it, or change a risk limit and replay the same market window.
 

@@ -1,6 +1,6 @@
 import { t } from "@/i18n";
 import Link from "next/link";
-import { Waves } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -32,10 +32,7 @@ export function SiteNav({ current, currentHref, session, run, leading, trailing 
           <Link href={workspace} aria-label={t("nav.home")}
             className={cn("shrink-0 items-center gap-2 rounded-md text-sm font-semibold tracking-tight",
               leading ? "hidden sm:inline-flex" : "inline-flex")}>
-            <span className="grid size-7 place-items-center rounded-md bg-primary text-primary-foreground">
-              <Waves size={15} strokeWidth={2.15} aria-hidden="true" />
-            </span>
-            <span className="hidden md:inline">{t("app.name")}</span>
+            <BrandLogo wordmark />
           </Link>
         </div>
         <SiteSwitch links={pages.map(({ id, label }) => ({

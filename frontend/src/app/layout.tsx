@@ -11,6 +11,10 @@ import "../index.css";
 export const metadata: Metadata = {
   title: { default: t("app.name"), template: t("app.titleTemplate") },
   description: t("app.description"),
+  icons: {
+    icon: { url: "/brand/flowshield-mark.svg", type: "image/svg+xml", sizes: "any" },
+    apple: { url: "/apple-icon.png", type: "image/png", sizes: "180x180" },
+  },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

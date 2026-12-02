@@ -4,7 +4,8 @@ import { t } from "@/i18n";
 import { runs as english } from "@/i18n/en/runs";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, ChartNoAxesCombined, CircleAlert, Gauge, LoaderCircle, Wallet, Waves } from "lucide-react";
+import { ArrowUp, ChartNoAxesCombined, CircleAlert, Gauge, LoaderCircle, Wallet } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -153,9 +154,7 @@ export function RunChat({ id, version, sessionError, refresh, onInteract }: {
                 </p>
               ) : (
                 <div key={index} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-3">
-                  <span className="grid size-7 place-items-center rounded-md border">
-                    <Waves size={15} aria-hidden="true" />
-                  </span>
+                  <BrandLogo />
                   <div>
                     <p className="mb-1.5 text-sm font-semibold">{t("runs.chat.brand")}</p>
                     <Reply text={message.text} animate={index === animated} />

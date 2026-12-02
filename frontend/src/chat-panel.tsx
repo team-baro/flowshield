@@ -1,7 +1,8 @@
 "use client";
 
 import { t } from "@/i18n";
-import { ArrowUp, ArrowUpRight, Check, CircleAlert, Clock3, Gauge, LineChart, LoaderCircle, Wallet, Waves } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Check, CircleAlert, Clock3, Gauge, LineChart, LoaderCircle, Wallet } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -163,7 +164,7 @@ function AssistantMessage({ message, reveal, dashboard, onEvidence, onApplied }:
 
   return (
     <li className={replyLayout}>
-      <span className="grid size-7 place-items-center rounded-md border bg-card"><Waves size={15} aria-hidden="true" /></span>
+      <BrandLogo />
       <div className="min-w-0">
         <p className="mb-1.5 text-sm font-semibold">{t("workspace.brand")}</p>
         <p className="text-[15px] leading-7 whitespace-pre-wrap wrap-anywhere">
