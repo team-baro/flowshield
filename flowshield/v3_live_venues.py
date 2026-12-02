@@ -14,7 +14,7 @@ from eth_utils import keccak
 
 from .dex_execution.rpc import SWAP_TOPIC, RpcError, RpcTransport
 from .market import call_data, unpack
-from .v3_market import ASSETS, FEE, ROUTER, USDT
+from .v3_market import ASSETS, NETWORK, FEE, ROUTER, USDT
 
 
 class VenueError(RuntimeError):
@@ -44,7 +44,7 @@ class GlobalSpot:
         payload = urlencode(params | {"recvWindow": 3000, "timestamp": self.clock()})
         signature = hmac.new(self.secret, payload.encode(), hashlib.sha256).hexdigest()
         body = payload + "&signature=" + signature
-        url = "https://api-glb.hashkey.com" + path
+        url = NETWORK.rest_origin + path
         headers = {"X-APIKEY": self.key, "Content-Type": "application/x-www-form-urlencoded"}
         # A transport exception can contain the authenticated URL. Never propagate it into logs.
         try:
@@ -181,7 +181,7 @@ class GlobalSpot:
 
 class FundedDex(RpcTransport):
     def __init__(self, cfg):
-        super().__init__(cfg.rpc_url, 177, cfg.contract, cfg.operator)
+        super().__init__(cfg.rpc_url, NETWORK.chain_id, cfg.contract, cfg.operator)
         self.cfg = cfg
 
     def verify(self, tag):

@@ -24,51 +24,39 @@ from .config import canonical
 from .market import MarketError, Rpc, _levels, call_at, now_ms, unpack, walk
 
 SCHEMA = "flowshield.market.v3"
-SOURCE = "hashkey-global-ws+hsk-mainnet"
-RPC_URL = "https://mainnet.hsk.xyz"
-REST_URL = "https://api-glb.hashkey.com/api/v1/exchangeInfo"
-WS_URL = "wss://stream-glb.hashkey.com/quote/ws/v1"
-FACTORY = "0x972ca9d1662f5e029cd18327d29026532e84c742"
-QUOTER = "0x603f70466fddbe3f238220b9a74fff419a2bbfdd"
-ROUTER = "0x2c16f75b95cf1390c328ab70e2cee7f4b80bd8f3"
-USDT = "0xf1b50ed67a9e2cc94ad3c477779e2d4cbfff9029"
-FEE = 3000
+from .v3_network import ACTIVE as NETWORK
+
+SOURCE = NETWORK.source
+RPC_URL = NETWORK.rpc_url
+REST_URL = NETWORK.rest_origin + "/api/v1/exchangeInfo"
+WS_URL = NETWORK.ws_url
+FACTORY, QUOTER, ROUTER, USDT = NETWORK.factory, NETWORK.quoter, NETWORK.router, NETWORK.usdt
+FEE = NETWORK.fee
 BOOK_MAX_MS = 5000
 BLOCK_MAX_MS = 15000
 LADDER = (25, 50, 100)
-ASSETS = {
-    "ETH": (
-        "0xefd4bc9afd210517803f293ababd701caeecdfd0",
-        "0xb92b79ed6b370d5cfee2e14b1d0983c258304c16",
-        18,
-    ),
-    "BTC": (
-        "0x6119ca49a79f5825c8b345f8d7ac36b272565b14",
-        "0xd9ea2ce468957ba49ccc38c4758ed6ecd561449a",
-        8,
-    ),
-}
+ASSETS = NETWORK.assets
 
 
-def validate_identity(rpc, asset, deadline):
-    base, pool, decimals = ASSETS[asset]
-    addresses = (FACTORY, QUOTER, ROUTER, pool, base, USDT)
-    calls = [("eth_chainId", [])] + [("eth_getCode", [a, "latest"]) for a in addresses]
-    calls += [call_at(pool, "latest", fn) for fn in ("token0()", "token1()", "fee()", "liquidity()")]
-    calls += [call_at(a, "latest", "factory()") for a in (QUOTER, ROUTER)]
+def validate_identity(rpc, asset, deadline, *, network=NETWORK, tag="latest"):
+    base, pool, decimals = network.assets[asset]
+    addresses = (network.factory, network.quoter, network.router, pool, base, network.usdt)
+    calls = [("eth_chainId", [])] + [("eth_getCode", [a, tag]) for a in addresses]
+    calls += [call_at(pool, tag, fn) for fn in ("token0()", "token1()", "fee()", "liquidity()")]
+    calls += [call_at(a, tag, "factory()") for a in (network.quoter, network.router)]
     calls += [
         call_at(
-            FACTORY,
-            "latest",
+            network.factory,
+            tag,
             "getPool(address,address,uint24)",
             ("address", "address", "uint24"),
-            (base, USDT, FEE),
+            (base, network.usdt, network.fee),
         ),
-        call_at(base, "latest", "decimals()"),
-        call_at(USDT, "latest", "decimals()"),
+        call_at(base, tag, "decimals()"),
+        call_at(network.usdt, tag, "decimals()"),
     ]
     values = rpc.batch(calls, deadline)
-    if int(values[0], 16) != 177 or any(v in ("0x", "0x0") for v in values[1:7]):
+    if int(values[0], 16) != network.chain_id or any(v in ("0x", "0x0") for v in values[1:7]):
         raise MarketError("CHAIN_OR_CODE_MISMATCH")
     (
         token0,
@@ -86,11 +74,11 @@ def validate_identity(rpc, asset, deadline):
         return unpack(v, "address")[0].lower()
 
     if (
-        {address(token0), address(token1)} != {base, USDT}
-        or int(fee, 16) != FEE
+        {address(token0), address(token1)} != {base, network.usdt}
+        or int(fee, 16) != network.fee
         or int(liquidity, 16) <= 0
-        or address(q_factory) != FACTORY
-        or address(r_factory) != FACTORY
+        or address(q_factory) != network.factory
+        or address(r_factory) != network.factory
         or address(factory_pool) != pool
         or (int(base_dp, 16), int(quote_dp, 16)) != (decimals, 6)
     ):
@@ -475,7 +463,7 @@ def capture(path, assets=("ETH", "BTC"), seconds=60, interval=5, on_frame=None, 
         manifest = dict(
             schema=SCHEMA,
             source=SOURCE,
-            chain_id=177,
+            chain_id=NETWORK.chain_id,
             started_ms=start,
             rows=0,
             sha256=digest.hexdigest(),

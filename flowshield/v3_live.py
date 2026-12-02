@@ -23,7 +23,7 @@ from .v3_live_signal import read_signal
 from .v3_live_venues import FundedDex, GlobalSpot, VenueError, calldata, decimal
 from .v3_live_watch import supervise
 from .v3_market import (
-    ASSETS,
+    ASSETS, NETWORK,
     REST_URL,
     RPC_URL,
     SpotRules,
@@ -60,8 +60,12 @@ class Config:
         if not require_signer:
             values.update(keystore="", password_file="")
         c = cls(**values)
+        if NETWORK.chain_id == 133 and (
+            values.get("rpc_url") != RPC_URL or not Path(c.journal).name.startswith("testnet-")
+        ):
+            raise ValueError("Testnet requires its explicit RPC and a testnet- journal")
         if c.asset not in ASSETS or c.rpc_url != RPC_URL:
-            raise ValueError("Expected ETH or BTC on the HashKey mainnet RPC")
+            raise ValueError("Expected ETH or BTC on the selected HashKey RPC")
         for addr in (c.contract, c.treasury, c.owner, c.operator):
             if not re.fullmatch(r"0x[0-9a-f]{40}", addr) or int(addr[2:], 16) == 0:
                 raise ValueError("Set explicit lowercase deployment addresses")
@@ -534,7 +538,7 @@ def signal_limits(cfg, signal):
 def execution_id(cfg, request):
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", request):
         raise ValueError("Use a short alphanumeric intent ID")
-    return "0x" + keccak(text=f"flowshield/v3/177/{cfg.contract}/{request}").hex()
+    return "0x" + keccak(text=f"flowshield/v3/{NETWORK.chain_id}/{cfg.contract}/{request}").hex()
 
 
 def reconcile_manual(db, p, cfg, spot, client_id):
@@ -585,12 +589,12 @@ def parser():
     )
     start.add_argument("--direction", choices=["DEX_BUY", "DEX_SELL"], required=True)
     start.add_argument("--notional", type=int, choices=[25, 50, 100], required=True)
-    start.add_argument("--confirm-funded", action="store_true", required=True)
+    start.add_argument("--confirm-testnet" if NETWORK.chain_id == 133 else "--confirm-funded", dest="confirm_funded", action="store_true", required=True)
     auto = cmd.add_parser("auto", help="Process at most one eligible AI decision from a live-feed PAPER run")
     auto.add_argument("--paper-db", required=True, type=Path)
     auto.add_argument("--session", required=True)
     auto.add_argument("--wait-seconds", default=60, type=int, choices=range(1, 121), metavar="1..120")
-    auto.add_argument("--confirm-funded", action="store_true", required=True)
+    auto.add_argument("--confirm-testnet" if NETWORK.chain_id == 133 else "--confirm-funded", dest="confirm_funded", action="store_true", required=True)
     watch = cmd.add_parser("watch", help="Supervise a bounded private window of eligible AI decisions")
     watch.add_argument("--paper-db", required=True, type=Path)
     watch.add_argument("--session", required=True)
@@ -599,7 +603,7 @@ def parser():
         "--duration-seconds", required=True, type=int, choices=range(1, 86401), metavar="1..86400"
     )
     watch.add_argument("--max-new-plans", required=True, type=int, choices=range(1, 101), metavar="1..100")
-    watch.add_argument("--confirm-funded", action="store_true", required=True)
+    watch.add_argument("--confirm-testnet" if NETWORK.chain_id == 133 else "--confirm-funded", dest="confirm_funded", action="store_true", required=True)
     manual = cmd.add_parser(
         "reconcile-manual", help="Verify a separate operator IOC hedge for a stopped residual"
     )
@@ -642,8 +646,8 @@ def main(argv=None):
             ):
                 spot = GlobalSpot(
                     client,
-                    os.environ.get("FLOWSHIELD_GLOBAL_KEY"),
-                    os.environ.get("FLOWSHIELD_GLOBAL_SECRET"),
+                    os.environ.get(NETWORK.credential_prefix + "_KEY"),
+                    os.environ.get(NETWORK.credential_prefix + "_SECRET"),
                     cfg.account_id,
                 )
                 rpc = Rpc(cfg.rpc_url, client)
