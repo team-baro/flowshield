@@ -4,7 +4,7 @@ import { t } from "@/i18n";
 import { lazy, Suspense, useState } from "react";
 import Link from "next/link";
 import { MarketPicker } from "./runs/run-directory";
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, ChartNoAxesCombined, ClipboardList, LayoutGrid, PanelLeft, ReceiptText, RefreshCw } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, ChartNoAxesCombined, ClipboardList, LayoutGrid, FlaskConical, PanelLeft, ReceiptText, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,6 +54,11 @@ function DashboardLinks({ section, requested, onNavigate }: {
           </Link>
         </Button>
       ))}
+      <Button asChild variant="ghost" size="sm" className="fs-interactive h-9 justify-start gap-2.5 px-2.5 text-sm">
+        <Link href={withSessionQuery("/dashboard?view=testnet", requested)} onClick={onNavigate}>
+          <FlaskConical aria-hidden="true" className="text-muted-foreground" />{t("runs.testnet.title")}
+        </Link>
+      </Button>
       <Button asChild variant="ghost" size="sm" className="fs-interactive h-9 justify-start gap-2.5 px-2.5 text-sm">
         <Link href={withSessionQuery("/dashboard?view=live", requested)} onClick={onNavigate}>
           <ReceiptText aria-hidden="true" className="text-muted-foreground" />{t("runs.funded.title")}

@@ -39,3 +39,9 @@ uv run --locked python -m flowshield.v3_live --config /private/flowshield/eth.js
 ```
 
 A window can finish with zero trades. Entry needs an eligible AI selection, a fresh recheck and at least 30 bps after modeled costs. A pending receipt or uncertain IOC retains its original ID. Verify that intent in the private journal before any recovery. A completed pair has a canonical DEX receipt and reconciled IOC fills. The operator can then export the redacted evidence for [Funded results](/dashboard?view=live). [Settlement and recovery](https://github.com/team-baro/flowshield/blob/main/docs/v0.3-live.md)
+
+## Rehearse on HashKey testnet first
+
+Open the [Testnet dashboard](/dashboard?view=testnet) for two live, block-pinned HSKSwap quotes. The dashboard reads chain 133. The ETH and BTC pools use test tokens. An execution appears after the operator publishes a matched testnet swap receipt and authenticated Global SIM fill. The mainnet dashboard has a separate ledger and publication.
+
+Use a test-only wallet, [test HSK for gas](https://docs.hskchain.net/docs/Build-on-HashKey-Chain/Tools/Faucet), input tokens from the displayed pool, and a [HashKey Global sandbox account](https://hashkeyglobal-apidoc.readme.io/reference/test-our-sandbox). A DEX buy also needs base inventory in the SIM account. Check that the exchange accepts a SIM IOC before starting a paired run. [Operator commands](https://github.com/team-baro/flowshield/blob/main/docs/testnet.md)

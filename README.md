@@ -98,3 +98,5 @@ The recording and its digest are checked in. Rebuild the chart with `uv run docs
 | Operators | [Deployment, persistence and recovery](docs/operator-guide.md), [funded execution prerequisites](docs/v0.3-live.md) |
 
 The app ships in English. UI text, accessibility labels and metadata use [typed message keys](frontend/src/i18n/en). Assistant reply templates and public API messages use a [server catalog](flowshield/locales/en.json). Each web guide has a stable slug and a [locale-specific Markdown file](frontend/content/docs/en). Screenshots and diagrams open at full size from the hosted guides.
+
+For a rehearsal with test tokens, open the [Testnet dashboard](https://flowshield-three.vercel.app/dashboard?view=testnet) and follow the [chain 133 and Global SIM operator guide](docs/testnet.md).

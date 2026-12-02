@@ -25,6 +25,7 @@ interface Rule {
 
 const routes: Record<Method, Rule[]> = {
   GET: [
+    { path: /^v3\/testnet\/status$/ },
     { path: /^v3\/funded\/results$/ },
     { path: /^v3\/sessions$/ },
     { path: /^v3\/market\/(?:ETH|BTC)$/ },

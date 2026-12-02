@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, ChartNoAxesCombined, ClipboardList, LayoutGrid, ReceiptText, PanelLeft, RotateCcw } from "lucide-react";
+import { BookOpen, ChartNoAxesCombined, ClipboardList, LayoutGrid, ReceiptText, FlaskConical, PanelLeft, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +20,7 @@ import { label, runApi, sendJson, type Run, type RunInfo } from "./types";
 const LegacyWorkspace = dynamic(() => import("@/trading-workspace").then((module) => module.TradingWorkspace));
 
 const LegacyDashboard = dynamic(() => import("@/dashboard-view").then((module) => module.DashboardView));
+const TestnetStatus = dynamic(() => import("./testnet-status").then((module) => module.TestnetStatus));
 const FundedResults = dynamic(() => import("./funded-results").then((module) => module.FundedResults));
 
 const FirstFillNotice = dynamic(() => import("./first-fill-notice").then((module) => module.FirstFillNotice));
@@ -28,6 +29,7 @@ const sections = [
   { id: "overview", title: t("runs.navigation.overview"), icon: LayoutGrid },
   { id: "strategies", title: t("runs.strategy.comparison"), icon: ChartNoAxesCombined },
   { id: "ledger", title: t("runs.navigation.ledger"), icon: ClipboardList },
+  { id: "testnet", title: t("runs.testnet.title"), icon: FlaskConical },
   { id: "live", title: t("runs.funded.title"), icon: ReceiptText },
 ] as const;
 
@@ -42,7 +44,7 @@ export function RunView({
   id?: string;
   legacySession?: string;
   view: "chat" | "dashboard";
-  section?: Section | "live";
+  section?: Section | "live" | "testnet";
   initialEvent?: number;
   initialPlan?: string;
 }) {
@@ -60,11 +62,11 @@ export function RunView({
   const refresh = useCallback(() => setRetry((i) => i + 1), []);
   const [selectedId, setSelectedId] = useState<string>();
   const id = requestedId ?? selectedId;
-  const funded = section === "live";
-  const path = id && !funded ? runApi(id) : undefined;
-  const sectionHref = (key: Section | "live") => withSessionQuery("/dashboard?view=" + key, legacySession, id);
+  const networkView = section === "live" || section === "testnet";
+  const path = id && !networkView ? runApi(id) : undefined;
+  const sectionHref = (key: Section | "live" | "testnet") => withSessionQuery("/dashboard?view=" + key, legacySession, id);
   useEffect(() => {
-    if (id || funded) return;
+    if (id || networkView) return;
     const request = new AbortController();
     fetchJson<{ items: RunInfo[] }>("/api/v3/sessions", { signal: request.signal })
       .then(({ items }) => {
@@ -84,7 +86,7 @@ export function RunView({
         else setError(cause instanceof Error ? cause.message : t("runs.directory.unavailable"));
       });
     return () => request.abort();
-  }, [id, funded, retry]);
+  }, [id, networkView, retry]);
 
   useEffect(() => {
     if (!path) return;
@@ -130,7 +132,7 @@ export function RunView({
     }
   }
 
-  if (legacy && !funded) return view === "dashboard" ? <LegacyDashboard section={section} /> : <LegacyWorkspace />;
+  if (legacy && !networkView) return view === "dashboard" ? <LegacyDashboard section={section} /> : <LegacyWorkspace />;
 
   const menu = (
     <div className="flex h-full min-h-0 flex-col">
@@ -157,7 +159,7 @@ export function RunView({
             {t("runs.navigation.guide")}
           </Link>
         </Button>
-        {!funded && run && (
+        {!networkView && run && (
           <div className="mt-5 grid gap-3 border-t px-2 pt-4 text-xs">
             <dl className="grid gap-3">
               <div>
@@ -218,7 +220,7 @@ export function RunView({
           </>
         }
         trailing={
-          !funded && run && (
+          !networkView && run && (
             <Badge variant="outline" className="hidden sm:inline-flex">
               {t("runs.navigation.modeStatus", { mode: label(run.mode), status: label(run.status) })}
             </Badge>
@@ -245,7 +247,7 @@ export function RunView({
           </SheetContent>
         </Sheet>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {!funded && error && (
+          {!networkView && error && (
             <div role="alert" className="flex flex-wrap items-center gap-3 border-b px-4 py-2 text-sm">
               {error}
               <Button size="sm" variant="outline" onClick={refresh}>
@@ -263,7 +265,9 @@ export function RunView({
               refresh={refresh}
               onInteract={() => { chatInteracted.current = true; }}
             />
-          ) : funded ? (
+          ) : section === "testnet" ? (
+            <TestnetStatus />
+          ) : section === "live" ? (
             <FundedResults />
           ) : !run ? (
             !error && (
