@@ -1,4 +1,5 @@
 {
+  "api.testnetStatusUnavailable": "A verified HashKey testnet quote is temporarily unavailable.",
   "api.fundedEvidenceUnavailable": "The funded execution report is temporarily unavailable.",
   "api.applied": "Those settings are already applied.",
   "api.invalid": "Check the request and try again.",

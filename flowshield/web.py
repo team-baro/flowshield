@@ -161,6 +161,18 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
             return JSONResponse({"detail": t("api.fundedEvidenceUnavailable")}, status_code=503,
                                 headers={"Cache-Control": "no-store"})
 
+    @app.get("/api/v3/testnet/status")
+    def testnet_status():
+        from .v3_funded_evidence import EvidenceUnavailable
+        from .v3_testnet_evidence import public_pair
+        from .v3_testnet_status import ERROR_SECONDS, StatusUnavailable, status_probe
+
+        try:
+            return JSONResponse(status_probe.get() | public_pair(), headers={"Cache-Control": "no-store"})
+        except (StatusUnavailable, EvidenceUnavailable):
+            return JSONResponse({"detail": t("api.testnetStatusUnavailable")}, status_code=503,
+                                headers={"Retry-After": str(ERROR_SECONDS), "Cache-Control": "no-store"})
+
     @app.get("/api/v3/market/{asset}")
     def live_market(asset: Literal["ETH", "BTC"]):
         from .v3_probe import probe

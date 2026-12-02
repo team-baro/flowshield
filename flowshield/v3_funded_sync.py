@@ -16,9 +16,12 @@ from starlette.concurrency import run_in_threadpool
 
 from .market import now_ms
 from .v3_funded_evidence import MAX_BYTES, Publication, _read, _write
+from .v3_testnet_evidence import SandboxPublication, RESULTS_ENV as TESTNET_RESULTS_ENV
 
 ENDPOINT = "/internal/v3/funded/publication"
 TOKEN_ENV = "FLOWSHIELD_FUNDED_PUBLISH_TOKEN"
+TESTNET_ENDPOINT = "/internal/v3/testnet/publication"
+TESTNET_TOKEN_ENV = "FLOWSHIELD_TESTNET_PUBLISH_TOKEN"
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{32,256}")
 router = APIRouter()
 
@@ -31,9 +34,10 @@ class PublicationConflict(ValueError):
     pass
 
 
-def publisher_token():
-    token = os.getenv(TOKEN_ENV, "")
-    if not TOKEN_PATTERN.fullmatch(token) or token == os.getenv("FLOWSHIELD_API_TOKEN"):
+def publisher_token(testnet=False):
+    own, other = (TESTNET_TOKEN_ENV, TOKEN_ENV) if testnet else (TOKEN_ENV, TESTNET_TOKEN_ENV)
+    token = os.getenv(own, "")
+    if not TOKEN_PATTERN.fullmatch(token) or token in (os.getenv("FLOWSHIELD_API_TOKEN"), os.getenv(other)):
         return None
     return token
 
@@ -50,7 +54,7 @@ def replace_publication(path, doc):
         if doc.as_of_ms > now_ms():
             raise PublicationConflict("future")
         try:
-            current = _read(path)
+            current = _read(path, type(doc))
         except FileNotFoundError:
             current = None
         if current is not None and doc.as_of_ms <= current.as_of_ms:
@@ -71,8 +75,20 @@ def response(status, **fields):
 
 @router.put(ENDPOINT, include_in_schema=False)
 async def update_publication(request: Request):
-    token = publisher_token()
-    output = os.getenv("FLOWSHIELD_FUNDED_RESULTS_FILE")
+    return await _update(request, testnet=False)
+
+
+@router.put(TESTNET_ENDPOINT, include_in_schema=False)
+async def update_testnet_publication(request: Request):
+    return await _update(request, testnet=True)
+
+
+async def _update(request, *, testnet):
+    token = publisher_token(testnet)
+    main_file, test_file = os.getenv("FLOWSHIELD_FUNDED_RESULTS_FILE"), os.getenv(TESTNET_RESULTS_ENV)
+    if main_file and test_file and Path(main_file).resolve() == Path(test_file).resolve():
+        return response(503, detail="Publication storage must be isolated")
+    output = test_file if testnet else main_file
     if not token or not output:
         return response(404, detail="Unavailable")
     # Railway terminates TLS at its proxy. The uploader itself always verifies the origin's TLS.
@@ -103,7 +119,8 @@ async def update_publication(request: Request):
             return response(413, detail="Publication exceeds the size limit")
         body.extend(chunk)
     try:
-        publication = Publication.model_validate_json(body)
+        model = SandboxPublication if testnet else Publication
+        publication = model.model_validate_json(body)
     except (ArithmeticError, ValueError):
         return response(422, detail="Invalid publication")
     try:
@@ -117,7 +134,7 @@ async def update_publication(request: Request):
     return response(200, result=result, as_of_ms=publication.as_of_ms)
 
 
-def upload(path, origin, client):
+def upload(path, origin, client, *, testnet=False):
     parsed = urlsplit(origin)
     if (
         parsed.scheme != "https"
@@ -130,12 +147,12 @@ def upload(path, origin, client):
         or not re.fullmatch(r"[A-Za-z0-9.-]+(?::[0-9]+)?", parsed.netloc)
     ):
         raise ValueError("Specify the Railway HTTPS origin without a path or credentials")
-    token = publisher_token()
+    token = publisher_token(testnet)
     if not token:
         raise ValueError("Set the dedicated publication token")
-    doc = _read(path)
+    doc = _read(path, SandboxPublication if testnet else Publication)
     result = client.put(
-        origin.rstrip("/") + ENDPOINT,
+        origin.rstrip("/") + (TESTNET_ENDPOINT if testnet else ENDPOINT),
         headers={
             "Authorization": "Bearer " + token,
             "Content-Type": "application/json",
@@ -159,10 +176,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", type=Path, required=True)
     parser.add_argument("--origin", required=True, help="Direct Railway HTTPS origin")
+    parser.add_argument("--testnet", action="store_true", help="Upload a chain-133 SIM pair using the isolated testnet token")
     args = parser.parse_args(argv)
     try:
         with httpx.Client(timeout=15, trust_env=False, follow_redirects=False) as client:
-            result = upload(args.file, args.origin, client)
+            result = upload(args.file, args.origin, client, testnet=args.testnet)
     except (httpx.HTTPError, OSError, ValueError, ArithmeticError) as exc:
         # A malformed publication or upstream exception can include private context.
         message = str(exc) if isinstance(exc, UploadRejected) else type(exc).__name__

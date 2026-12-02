@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .market import now_ms
 from .v3_live import Config, execution_id
 from .v3_live_venues import FundedDex, GlobalSpot
-from .v3_market import ASSETS
+from .v3_market import ASSETS, NETWORK
 
 LIMIT = 50
 MAX_BYTES = 128 * 1024
@@ -132,7 +132,7 @@ class Publication(BaseModel):
         return self
 
 
-def _read(path: Path) -> Publication:
+def _read(path: Path, model=Publication):
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as file:
         info = os.fstat(file.fileno())
@@ -141,7 +141,7 @@ def _read(path: Path) -> Publication:
         data = file.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             raise ValueError("Publication exceeds the size limit")
-        return Publication.model_validate_json(data)
+        return model.model_validate_json(data)
 
 
 def read_public_results() -> dict:
@@ -231,7 +231,7 @@ def _reconcile_hedges(cfg, plan, receipt, spot, seen_orders):
     return delta, cex_cash, fees_usdt, fees_base, fill_count
 
 
-def _verified_trade(cfg, plan, dex, spot, seen_orders):
+def _verified_trade(cfg, plan, dex, spot, seen_orders, *, model=FundedTrade):
     if (plan["identity"] != cfg.identity() or plan["asset"] != cfg.asset
         or plan["state"] != "SETTLED" or plan["reason"] != "DEX_RECEIPT_AND_GLOBAL_TRADES_RECONCILED"):
         raise ValueError("Settlement does not match the configured deployment")
@@ -258,8 +258,8 @@ def _verified_trade(cfg, plan, dex, spot, seen_orders):
         raise ValueError("Journal settlement differs from authenticated Global fills")
 
     direction = "DEX_BUY" if buy else "DEX_SELL"
-    return FundedTrade(
-        asset=cfg.asset, direction=direction, chain_id=177,
+    return model(
+        asset=cfg.asset, direction=direction, chain_id=NETWORK.chain_id,
         selection_source=_selection_source(cfg, plan, direction),
         operator_assisted_hedge=any(a.get("operator_supplied") is True for a in plan["attempts"]),
         execution_id=plan["id"], contract=cfg.contract, deployment_tx=cfg.deployment_tx,
@@ -318,12 +318,12 @@ def _position(cfg, plans, dex, spot, seen_orders):
                     cex_available_base=format(Decimal(cex_base), "f"), cex_available_usdt=format(Decimal(cex_quote), "f"))
 
 
-def _write(output: Path, publication: Publication):
+def _write(output: Path, publication):
     # Only replace an existing valid publication. In particular, never overwrite a key, config or database.
     if output.suffix != ".json" or output.is_symlink():
         raise ValueError("Choose a regular .json output file")
     if output.exists():
-        _read(output)
+        _read(output, type(publication))
     data = publication.model_dump_json(exclude_unset=True).encode() + b"\n"
     if len(data) > MAX_BYTES:
         raise ValueError("Publication exceeds the size limit")
@@ -339,6 +339,8 @@ def _write(output: Path, publication: Publication):
 
 
 def publish(configs: list[Config], output: Path, *, include_positions: bool = False):
+    if NETWORK.chain_id != 177 or any(cfg.rpc_url != NETWORK.rpc_url for cfg in configs):
+        raise ValueError("Funded results require the HashKey mainnet environment")
     journals = {cfg: _journal(cfg, include_positions) for cfg in configs}
     plans = [(cfg, p) for cfg, (settled, _) in journals.items() for p in settled]
     plans.sort(key=lambda pair: (pair[1]["updated_ms"], pair[1]["id"]), reverse=True)
