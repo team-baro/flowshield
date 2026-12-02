@@ -28,6 +28,9 @@ DDL = """
 CREATE TABLE IF NOT EXISTS v3_sessions(id TEXT PRIMARY KEY, mode TEXT, source TEXT, status TEXT, version INTEGER, settings TEXT);
 CREATE TABLE IF NOT EXISTS v3_configs(session TEXT, version INTEGER, settings TEXT, PRIMARY KEY(session,version));
 CREATE TABLE IF NOT EXISTS v3_market(session TEXT,asset TEXT,at_ms INTEGER,frame TEXT, PRIMARY KEY(session,asset));
+CREATE TABLE IF NOT EXISTS v3_handoffs(session TEXT PRIMARY KEY, predecessor TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS v3_entry_cutoffs(session TEXT PRIMARY KEY, cutoff_ms INTEGER);
+CREATE TABLE IF NOT EXISTS v3_ladders(session TEXT, asset TEXT, sizes TEXT, PRIMARY KEY(session,asset));
 CREATE TABLE IF NOT EXISTS v3_accounts(session TEXT, id TEXT, data TEXT, PRIMARY KEY(session,id));
 CREATE TABLE IF NOT EXISTS v3_plans(session TEXT,id TEXT,data TEXT,PRIMARY KEY(session,id));
 CREATE TABLE IF NOT EXISTS v3_events(id INTEGER PRIMARY KEY,session TEXT,asset TEXT,plan_id TEXT,kind TEXT,reason TEXT,at_ms INTEGER,details TEXT);
@@ -214,8 +217,13 @@ def open_mark(plan, frame):
     return str(D(plan["dex_cash_delta"]) + D(plan["cex_cash_delta"]) + close_cash - D(plan["gas"]))
 
 
+def audit_hash(value):
+    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def evidence(frame):
-    return {
+    summary = {
         k: frame.get(k)
         for k in (
             "recorded_ms",
@@ -227,6 +235,11 @@ def evidence(frame):
             "fingerprint",
         )
     }
+    if "asks" in frame and "bids" in frame:
+        summary["book_hash"] = audit_hash({"asks": frame["asks"], "bids": frame["bids"]})
+    elif frame.get("book_hash"):
+        summary["book_hash"] = frame["book_hash"]
+    return summary
 
 
 class V3Engine:
@@ -267,6 +280,70 @@ class V3Engine:
             for asset, policy, delay in product(("ETH", "BTC"), POLICIES, DELAYS):
                 a = initial_account(asset, policy, delay)
                 db.execute("INSERT INTO v3_accounts VALUES(?,?,?)", (session, a["id"], dump(a)))
+
+    def continue_paper(self, session, predecessor):
+        if session == predecessor or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,79}", session):
+            raise ValueError("Invalid continuation session")
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            prev = self.row(db, predecessor)
+            if (prev["mode"], prev["source"], prev["status"]) != ("PAPER", "live", "COMPLETE"):
+                raise ValueError("A continuation requires a completed live paper recording")
+            existing = db.execute("SELECT predecessor FROM v3_handoffs WHERE session=?", (session,)).fetchone()
+            if existing and existing[0] == predecessor:
+                return self.row(db, session)["status"]
+            if db.execute("SELECT 1 FROM v3_sessions WHERE id=?", (session,)).fetchone() or db.execute(
+                "SELECT 1 FROM v3_handoffs WHERE predecessor=?", (predecessor,)
+            ).fetchone():
+                raise ValueError("This session or predecessor already belongs to another window")
+            db.execute("INSERT INTO v3_handoffs VALUES(?,?)", (session, predecessor))
+            db.execute(
+                "INSERT INTO v3_sessions SELECT ?,mode,source,'RUNNING',version,settings FROM v3_sessions WHERE id=?",
+                (session, predecessor),
+            )
+            for table, fields in (
+                ("v3_accounts", "id,data"), ("v3_configs", "version,settings"),
+                ("v3_learning", "asset,direction,n,total,squares"), ("v3_spent", "account,fingerprint"),
+                ("v3_market", "asset,at_ms,frame"), ("v3_ladders", "asset,sizes"),
+            ):
+                db.execute(f"INSERT INTO {table} SELECT ?,{fields} FROM {table} WHERE session=?", (session, predecessor))
+            open_ids = [json.loads(r[0])["open_plan"] for r in db.execute(
+                "SELECT data FROM v3_accounts WHERE session=?", (session,)
+            )]
+            for plan_id in filter(None, open_ids):
+                db.execute("INSERT INTO v3_plans SELECT ?,id,data FROM v3_plans WHERE session=? AND id=?",
+                           (session, predecessor, plan_id))
+                db.execute(
+                    "INSERT INTO v3_events(session,asset,plan_id,kind,reason,at_ms,details) "
+                    "SELECT ?,asset,plan_id,kind,reason,at_ms,details FROM v3_events "
+                    "WHERE session=? AND plan_id=? ORDER BY id", (session, predecessor, plan_id)
+                )
+            self.close_observation_window(db, session)
+            return "RUNNING"
+
+    @staticmethod
+    def close_observation_window(db, session):
+        for row in db.execute(
+            "SELECT a.data,p.data,m.at_ms FROM v3_accounts a JOIN v3_plans p ON p.session=a.session "
+            "AND p.id=json_extract(a.data,'$.open_plan') JOIN v3_market m ON m.session=a.session "
+            "AND m.asset=json_extract(a.data,'$.asset') WHERE a.session=?", (session,)
+        ).fetchall():
+            account, plan, cutoff = json.loads(row[0]), json.loads(row[1]), row[2]
+            previous = plan["state"]
+            if previous == "PAUSED_UNRESOLVED":
+                continue
+            if previous == "RECHECK":
+                account["open_plan"] = None
+                plan["state"] = "REJECTED"
+            else:
+                account["paused"] = True
+                plan["state"] = "PAUSED_UNRESOLVED"
+            plan["reason"] = "COLLECTION_ENDED"
+            plan["cutoff_ms"] = cutoff
+            write_plan(db, session, plan)
+            event(db, session, {"asset":account["asset"], "recorded_ms":cutoff}, plan["state"], plan["reason"],
+                  {"previous_state":previous, "residual":plan.get("residual"), "unknown_leg":plan.get("unknown_leg")}, plan["id"])
+            db.execute("UPDATE v3_accounts SET data=? WHERE session=? AND id=?", (dump(account), session, account["id"]))
 
     @staticmethod
     def row(db, session):
@@ -338,11 +415,23 @@ class V3Engine:
                         plans[plan_id] = json.loads(stored[0])
                         row["plans"].append(plans[plan_id])
                     account["open_mark_pnl"] = open_mark(plans[plan_id], row["market"].get(account["asset"]))
+            opened = [plans[a["open_plan"]] for a in row["accounts"] if a["open_plan"]]
+            row["open_plan_count"] = len(opened)
+            suspended = any(p["state"] == "PAUSED_UNRESOLVED" or
+                            (row["status"] == "COMPLETE" and p["state"] != "RECHECK") for p in opened)
+            row["exposure_status"] = "SUSPENDED" if suspended else "OPEN" if opened else "CLEAR"
+            lineage = db.execute("SELECT predecessor FROM v3_handoffs WHERE session=?", (session,)).fetchone()
+            row["continued_from"] = lineage[0] if lineage else None
             return row
 
     def finish(self, session):
         with self.connection() as db:
-            self.row(db, session)
+            db.execute("BEGIN IMMEDIATE")
+            row = self.row(db, session)
+            if row["status"] != "RUNNING":
+                return
+            if row["mode"] == "PAPER" and row["source"] == "live":
+                self.close_observation_window(db, session)
             db.execute("UPDATE v3_sessions SET status='COMPLETE' WHERE id=?", (session,))
 
     @staticmethod
@@ -355,6 +444,10 @@ class V3Engine:
             )
         ]
 
+    @staticmethod
+    def winding_down(db, session, at_ms):
+        return db.execute("SELECT 1 FROM v3_entry_cutoffs WHERE session=? AND cutoff_ms<=?", (session, at_ms)).fetchone() is not None
+
     def model_decisions(self, session, frame, issue):
         if issue:
             return {}
@@ -366,7 +459,7 @@ class V3Engine:
                 "SELECT at_ms FROM v3_market WHERE session=? AND asset=?",
                 (session, frame["asset"]),
             ).fetchone()
-            if row["status"] != "RUNNING" or (latest and latest[0] >= frame["recorded_ms"]):
+            if row["status"] != "RUNNING" or (latest and latest[0] >= frame["recorded_ms"]) or self.winding_down(db, session, frame["recorded_ms"]):
                 return decisions
             accounts = self.accounts(db, session, frame["asset"])
             training = {
@@ -473,6 +566,9 @@ class V3Engine:
                     "error",
                 )
             }
+            sizes = (frame.get("raw") or {}).get("base_quantities")
+            if sizes and not issue:
+                db.execute("INSERT OR REPLACE INTO v3_ladders VALUES(?,?,?)", (session, asset, dump(sizes)))
             public.update(
                 best_bid=(frame.get("bids") or [[None]])[0][0],
                 best_ask=(frame.get("asks") or [[None]])[0][0],
@@ -484,6 +580,7 @@ class V3Engine:
             )
             if issue:
                 event(db, session, frame, "MARKET_REJECTED", issue, evidence(frame))
+            winding_down = self.winding_down(db, session, frame["recorded_ms"])
             for a in self.accounts(db, session, asset):
                 if not issue:
                     initialize(a, frame)
@@ -496,6 +593,8 @@ class V3Engine:
                     )
                     self.advance(db, row, a, p, frame, issue)
                     write_plan(db, session, p)
+                elif not issue and winding_down:
+                    event(db, session, frame, "WAIT", "COLLECTION_ENDING", {"account": a["id"]})
                 elif not issue:
                     self.propose(db, row, a, frame, decisions)
                 db.execute(
@@ -558,6 +657,7 @@ class V3Engine:
             "selection": selection,
             "eligible": [c["id"] for c in candidates],
             "version": row["version"],
+            "config_hash": audit_hash(row["settings"]),
             "expected_profit": choice["expected_profit"],
             "settled_pnl": None,
             "residual": "0",
@@ -621,21 +721,24 @@ class V3Engine:
             reject("SIMULATED_DEX_REVERT")
 
         def confirm_dex():
+            before = a["balances"].copy()
             q = D(p["quantity"])
             dx = D(p["dex_cash_delta"])
             apply_delta(a, "dex_quote", dx - GAS)
             apply_delta(a, "dex_base", q if p["direction"] == "DEX_BUY" else -q)
             p.update(dex_success_ms=now, gas=str(GAS), residual=str(q))
             a["peak_exposure"] = str(max(D(a["peak_exposure"]), q))
-            transition(
-                "DEX_CONFIRMED",
-                "PAPER_DEX_FILL",
-                {
-                    "base_delta": str(q if dx < 0 else -q),
-                    "cash_delta": str(dx),
-                    "gas": str(GAS),
-                },
-            )
+            p["dex_fill"] = {
+                "base_delta": str(q if dx < 0 else -q),
+                "cash_delta": str(dx),
+                "gas": str(GAS),
+                "book": p["recheck"],
+                "config_version": row["version"],
+                "config_hash": audit_hash(row["settings"]),
+                "balances_before": before,
+                "balances_after": a["balances"].copy(),
+            }
+            transition("DEX_CONFIRMED", "PAPER_DEX_FILL", p["dex_fill"])
             transition("CEX_HEDGE_PENDING", "AWAIT_POST_DEX_BOOK", {"residual": p["residual"]})
 
         if p["state"] == "RECHECK":
@@ -780,6 +883,7 @@ class V3Engine:
             return
         fee = quote * FEE
         cash = quote - fee if selling else -quote - fee
+        before = a["balances"].copy()
         apply_delta(a, "cex_quote", cash)
         apply_delta(a, "cex_base", -quantity if selling else quantity)
         p["cex_cash_delta"] = str(D(p["cex_cash_delta"]) + cash)
@@ -792,6 +896,10 @@ class V3Engine:
             "quote": str(quote),
             "fee_quote": str(fee),
             "book": evidence(f),
+            "config_version": row["version"],
+            "config_hash": audit_hash(row["settings"]),
+            "balances_before": before,
+            "balances_after": a["balances"].copy(),
         }
         p["fills"].append(fill)
         event(db, sid, f, "HEDGE_FILL", "PAPER_CEX_FILL", fill, p["id"])

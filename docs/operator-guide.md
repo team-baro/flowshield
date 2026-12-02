@@ -65,6 +65,18 @@ Run one Railway API replica from the [root Dockerfile](../Dockerfile) and mount 
 
 Keep funded credentials and private journals on the [operator's private host](v0.3-live.md). The public demonstration requires only public market access and a server-to-server API token. Its browser cookie scopes chat history and pending proposals. Confirmed v3 trading settings are shared by visitors to the selected run. [Railway startup](../flowshield/railway_api.py) | [Gateway configuration](../frontend/src/server/security.ts)
 
+## Continuous market collection
+
+Set `FLOWSHIELD_PAPER_CONTINUOUS=1`, `FLOWSHIELD_PAPER_SESSION=market-watch`, `FLOWSHIELD_PAPER_SECONDS=900` and `FLOWSHIELD_PAPER_INTERVAL=5` on the existing Railway API. The persistent worker rolls through 15-minute ETH/BTC windows. Set `FLOWSHIELD_PAPER_STORAGE_MIB` to the total local data-directory budget (default 256 MiB). The collector checks disk use every 30 seconds, pauses on reaching the budget or falling below 32 MiB free, and checks again every five minutes. Existing recordings remain available. Archive the volume before changing the budget or reclaiming space.
+
+A restart resumes the original deadline and verified capture prefix. Each subsequent window inherits the last committed settings, base-quantity ladders, venue balances, learned history, consumed pool states and unresolved positions. Opening a second successor for one window fails. The last market observation closes unsubmitted candidates and suspends unresolved hedges. A suspended position and its cash deltas remain in the account until reconciliation. Account totals are cumulative for the series. A recording replay uses its own independent starting accounts and the selected settings.
+
+Run the worker directly with the following command. A run ID selected in the dashboard stays on its own historical window. Open [Dashboard](https://flowshield-three.vercel.app/dashboard) to select the newest running window.
+
+```sh
+uv run --locked python -m flowshield.v3_runner rolling --series market-watch --seconds 900 --interval 5 --storage-mib 256
+```
+
 ## Back up and rehearse recovery
 
 Preserve the SQLite journal together with `recordings/` and `imported-recordings/` under its parent directory. Use SQLite's online backup facility so committed WAL changes are included. Capture files may still grow during collection. Finish the bounded window before taking a complete archival copy. For a local rehearsal, choose a new output directory and run the following from the repository root with the `sqlite3` command installed.

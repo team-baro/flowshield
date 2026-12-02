@@ -284,13 +284,14 @@ def replay_run(engine, session):
         return engine.snapshot(target)
 
 
-def paper_run(engine, session, seconds, interval):
+def paper_run(engine, session, seconds, interval, continue_from=None, check_storage=None):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", session):
         raise ValueError("Invalid session name")
     if not 1 <= seconds <= MAX_LIVE_SECONDS or not 1 <= interval <= 300:
         raise ValueError("Choose 1 to 3600 seconds and an interval of 1 to 300 seconds.")
     with lock(engine, "paper", wait=False):
-        status = ensure_session(engine, session, "PAPER", "live")
+        status = (engine.continue_paper(session, continue_from) if continue_from
+                  else ensure_session(engine, session, "PAPER", "live"))
         if status == "COMPLETE":
             return engine.snapshot(session)
         if status == "FAILED":
@@ -300,7 +301,21 @@ def paper_run(engine, session, seconds, interval):
         parts = sorted(str(p)[: -len(".manifest.json")] for p in directory.glob("*.jsonl.manifest.json"))
         # Recovery only ingests checksummed data and the engine ignores previously committed timestamps.
         observed = set()
-        quantities = {}
+        with engine.connection() as db:
+            quantities = {r[0]: json.loads(r[1]) for r in db.execute(
+                "SELECT asset,sizes FROM v3_ladders WHERE session=?", (session,)
+            )}
+            inherited = {r[0] for r in db.execute("SELECT asset FROM v3_market WHERE session=?", (session,))}
+            # Older recordings predate durable ladder sizing. Recover the original units from their manifest.
+            if continue_from and inherited - quantities.keys():
+                source = db.execute("SELECT inputs FROM v3_run_inputs WHERE session=?", (continue_from,)).fetchone()
+                if source:
+                    for frame in stream("depth-v3", restore_paths(engine, source[0])):
+                        if sizes := frame["raw"].get("base_quantities"):
+                            quantities[frame["asset"]] = sizes
+                    for asset in inherited:
+                        if asset in quantities:
+                            db.execute("INSERT OR IGNORE INTO v3_ladders VALUES(?,?,?)", (session, asset, canonical(quantities[asset])))
         for row in stream("depth-v3", parts):
             engine.ingest(session, row)
             observed.add(row["asset"])
@@ -314,12 +329,14 @@ def paper_run(engine, session, seconds, interval):
             deadline, attempts = db.execute(
                 "SELECT deadline,attempts FROM v3_workers WHERE session=?", (session,)
             ).fetchone()
+            if check_storage and seconds >= 60:
+                db.execute("INSERT OR IGNORE INTO v3_entry_cutoffs VALUES(?,?)", (session, int((deadline - 45) * 1000)))
         while time.time() < deadline and attempts < 5:
             attempts += 1
             with engine.connection() as db:
                 db.execute("UPDATE v3_workers SET attempts=? WHERE session=?", (attempts, session))
             path = directory / f"{attempts:02}-{uuid4().hex}.jsonl"
-            previous = observed.copy()
+            previous = observed | inherited
 
             def ingest(frame, previous=previous):
                 if frame["asset"] in previous:
@@ -329,6 +346,8 @@ def paper_run(engine, session, seconds, interval):
                 if sizes := frame["raw"].get("base_quantities"):
                     quantities[frame["asset"]] = sizes
                 engine.ingest(session, frame)
+                if check_storage:
+                    check_storage()
 
             try:
                 capture(
@@ -338,6 +357,8 @@ def paper_run(engine, session, seconds, interval):
                     on_frame=ingest,
                     initial_quantities=quantities,
                 )
+                break
+            except CollectionBudgetExceeded:
                 break
             except sqlite3.Error:
                 raise
@@ -357,6 +378,60 @@ def paper_run(engine, session, seconds, interval):
         return engine.snapshot(session)
 
 
+class CollectionBudgetExceeded(RuntimeError):
+    pass
+
+
+def rolling_paper(engine, series, seconds, interval, storage_mib):
+    """Resume the same window after restart and continue a single paper account lineage."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,60}", series):
+        raise ValueError("Invalid paper series")
+    if not 1 <= seconds <= MAX_LIVE_SECONDS or not 1 <= interval <= 300 or not 16 <= storage_mib <= 4096:
+        raise ValueError("Invalid collection bounds")
+    home = engine.path.resolve().parent
+    next_check = 0
+
+    def storage_guard():
+        nonlocal next_check
+        if time.monotonic() < next_check:
+            return
+        used = 0
+        for path in home.rglob("*"):
+            try:
+                if path.is_file() and not path.is_symlink():
+                    used += path.stat().st_size
+            except FileNotFoundError:
+                continue  # A SQLite WAL or temporary manifest can disappear between stat calls.
+        if used >= storage_mib * 1024**2 or shutil.disk_usage(home).free < 32 * 1024**2:
+            raise CollectionBudgetExceeded("Paper capture paused at the volume storage limit")
+        next_check = time.monotonic() + 30
+
+    with lock(engine, "rolling", wait=False):
+        while True:
+            try:
+                storage_guard()
+            except CollectionBudgetExceeded as exc:
+                LOG.warning("%s", exc)
+                time.sleep(300)
+                continue
+            with engine.connection() as db:
+                rows = db.execute("SELECT id,status FROM v3_sessions WHERE id GLOB ? ORDER BY id DESC LIMIT 2",
+                                  (series + "-" + "[0-9]" * 8,)).fetchall()
+                previous = rows[0][0] if rows else None
+                number = int(previous[-8:]) if previous else 0
+                resume = bool(previous and rows[0][1] != "COMPLETE")
+                name = previous if resume else f"{series}-{number + 1:08}"
+                parent = rows[1][0] if resume and len(rows) == 2 else previous if not resume else None
+                if resume and rows[0][1] == "FAILED":
+                    db.execute("UPDATE v3_sessions SET status='RUNNING' WHERE id=? AND mode='PAPER' AND source='live'", (name,))
+                    db.execute("DELETE FROM v3_workers WHERE session=?", (name,))
+            try:
+                paper_run(engine, name, seconds, interval, parent, storage_guard)
+            except (RuntimeError, OSError, sqlite3.OperationalError, ValueError):
+                LOG.exception("Paper capture interrupted for %s; retrying in 60 seconds", name)
+                time.sleep(60)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -368,6 +443,12 @@ def main():
     paper.add_argument("--session", required=True)
     paper.add_argument("--seconds", type=int, default=60)
     paper.add_argument("--interval", type=int, default=5)
+    paper.add_argument("--continue-from", help="Carry balances, risk and consumed pools from a completed live paper window")
+    rolling = sub.add_parser("rolling")
+    rolling.add_argument("--series", required=True)
+    rolling.add_argument("--seconds", type=int, default=900)
+    rolling.add_argument("--interval", type=int, default=5)
+    rolling.add_argument("--storage-mib", type=int, default=256)
     replay = sub.add_parser("replay")
     replay.add_argument("--session", required=True)
     replay.add_argument("--file", type=Path, help="Replay a checksummed v3 JSONL capture")
@@ -377,8 +458,10 @@ def main():
         seed_runs(engine)
         print("market-replay, hedge-lab")
         return
+    if args.command == "rolling":
+        return rolling_paper(engine, args.series, args.seconds, args.interval, args.storage_mib)
     if args.command == "paper":
-        result = paper_run(engine, args.session, args.seconds, args.interval)
+        result = paper_run(engine, args.session, args.seconds, args.interval, args.continue_from)
     elif args.file:
         with lock(engine, "replay"):
             parts = [import_file(engine, args.file)]

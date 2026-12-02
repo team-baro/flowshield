@@ -196,3 +196,90 @@ def test_open_pnl_marks_residual_at_depth_and_omits_uncertain_exposure(engine):
     engine.ingest("test", frame(4))
     assert acc(engine)["open_mark_pnl"] == "0"
     assert D(acc(engine)["settled_pnl"]) > 0
+
+
+def test_live_window_cutoff_and_atomic_handoff(tmp_path):
+    engine = V3Engine(tmp_path / "paper.db")
+    engine.create("first", mode="PAPER", source="live")
+    engine.configure("first", {"cooldown_seconds": 12}, 1)
+    initial = frame(1)
+    initial["raw"]["base_quantities"] = [".25", ".5", "1"]
+    engine.ingest("first", initial)
+    engine.ingest("first", frame(2, fingerprint="consumed"))
+    engine.ingest("first", frame(2, asset="BTC"))
+    engine.finish("first")
+    before = engine.snapshot("first")
+    assert before["status"] == "COMPLETE" and before["exposure_status"] == "SUSPENDED"
+    assert before["open_plan_count"] > 0
+    assert all(p["state"] == "PAUSED_UNRESOLVED" for p in before["plans"] if p["asset"] == "ETH")
+    assert all(p["state"] == "REJECTED" for p in before["plans"] if p["asset"] == "BTC")
+    engine.finish("first")
+    assert engine.snapshot("first") == before
+    assert engine.continue_paper("second", "first") == "RUNNING"
+    assert engine.continue_paper("second", "first") == "RUNNING"
+    with pytest.raises(ValueError):
+        engine.continue_paper("fork", "first")
+    after = engine.snapshot("second")
+    assert after["continued_from"] == "first"
+    assert after["settings"] == before["settings"] and after["version"] == 2
+    assert after["accounts"] == before["accounts"] and after["exposure_status"] == "SUSPENDED"
+    assert not engine.ingest("second", frame(2))
+    with engine.connection() as db:
+        for table in ("v3_ladders", "v3_spent"):
+            assert db.execute(f"SELECT count(*) FROM {table} WHERE session='second'").fetchone()[0] > 0
+    assert engine.snapshot("first") == before
+
+
+def test_open_recheck_expires_without_exposure(tmp_path):
+    e = V3Engine(tmp_path / "paper.db")
+    e.create("live", mode="PAPER", source="live")
+    e.ingest("live", frame(1))
+    assert e.snapshot("live")["open_plan_count"] > 0
+    with pytest.raises(ValueError):
+        e.continue_paper("premature", "live")
+    e.finish("live")
+    snap = e.snapshot("live")
+    assert snap["open_plan_count"] == 0 and snap["exposure_status"] == "CLEAR"
+    assert all(a["settled_pnl"] == "0" and not a["paused"] for a in snap["accounts"])
+
+
+def test_winding_down_settles_existing_order_without_fresh_entry(tmp_path):
+    e = V3Engine(tmp_path / "ledger.db")
+    e.create("live", mode="PAPER", source="live")
+    e.ingest("live", frame(1))
+    e.ingest("live", frame(2))
+    with e.connection() as db:
+        db.execute("INSERT INTO v3_entry_cutoffs VALUES('live', ?)", (frame(3)["recorded_ms"],))
+    e.ingest("live", frame(3))
+    e.ingest("live", frame(4))
+    s = e.snapshot("live")
+    a = next(a for a in s["accounts"] if a["id"] == "ETH/fixed_100/0")
+    assert a["completed"] == 1 and a["open_plan"] is None
+    assert any(event["reason"] == "COLLECTION_ENDING" for event in s["events"])
+
+
+def test_rollover_resumes_sealed_lineage(tmp_path, monkeypatch):
+    from flowshield import v3_runner
+
+    engine = V3Engine(tmp_path / "series.sqlite3")
+    class Done(BaseException):
+        pass
+
+    calls = []
+    def collect(e, name, seconds, interval, parent, budget):
+        budget()
+        calls.append((name, parent))
+        if len(calls) > 2:
+            raise Done
+        if parent:
+            e.continue_paper(name, parent)
+        else:
+            e.create(name, mode="PAPER", source="live")
+        e.finish(name)
+    monkeypatch.setattr(v3_runner, "paper_run", collect)
+    with pytest.raises(Done):
+        v3_runner.rolling_paper(engine, "production", 120, 5, 64)
+    assert calls == [
+        ("production-00000001", None), ("production-00000002", "production-00000001"),
+        ("production-00000003", "production-00000002")
+    ]

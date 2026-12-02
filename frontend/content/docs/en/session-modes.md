@@ -52,3 +52,7 @@ uv run --locked flowshield replay --session hsk-replay --file data/hsk-paper.jso
 ```
 
 Use `flowshield paper --session hsk-paper --resume` to resume an interrupted legacy session before its original deadline. [Quickstart](/docs/quickstart)
+
+## Follow continuing windows
+
+Dashboard selects a running live-data PAPER session when available. In continuous collection a successor inherits venue inventory, settings and consumed pool states. Open plans at the previous observation cutoff remain visible as suspended exposure. An unsubmitted candidate expires at the cutoff. The account P&L follows the series across windows. An independent replay starts with fresh paper inventory. For operator-verified real-money results, open [Funded results](/dashboard?view=live).

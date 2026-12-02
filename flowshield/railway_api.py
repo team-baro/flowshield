@@ -43,6 +43,9 @@ def main():
     if seconds:
         # A stable operator-selected ID makes rolling restarts resume the same deadline.
         session = os.environ.get("FLOWSHIELD_PAPER_SESSION", "live-paper")
+        command = ["paper", "--session", session]
+        if os.environ.get("FLOWSHIELD_PAPER_CONTINUOUS") == "1":
+            command = ["rolling", "--series", session, "--storage-mib", os.environ.get("FLOWSHIELD_PAPER_STORAGE_MIB", "256")]
         worker = subprocess.Popen(
             [
                 sys.executable,
@@ -50,9 +53,7 @@ def main():
                 "flowshield.v3_runner",
                 "--db",
                 str(db_path),
-                "paper",
-                "--session",
-                session,
+                *command,
                 "--seconds",
                 str(seconds),
                 "--interval",
