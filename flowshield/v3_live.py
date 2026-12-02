@@ -55,8 +55,11 @@ class Config:
     rpc_url: str = RPC_URL
 
     @classmethod
-    def load(cls, path):
-        c = cls(**json.loads(Path(path).read_text()))
+    def load(cls, path, *, require_signer=True):
+        values = json.loads(Path(path).read_text())
+        if not require_signer:
+            values.update(keystore="", password_file="")
+        c = cls(**values)
         if c.asset not in ASSETS or c.rpc_url != RPC_URL:
             raise ValueError("Expected ETH or BTC on the HashKey mainnet RPC")
         for addr in (c.contract, c.treasury, c.owner, c.operator):
@@ -71,7 +74,7 @@ class Config:
             or not 1 <= c.cooldown_seconds <= 86400
         ):
             raise ValueError("Invalid operator limits")
-        for file in (c.keystore, c.password_file):
+        for file in (c.keystore, c.password_file) if require_signer else ():
             p = Path(file)
             if not p.is_absolute() or not p.is_file() or p.stat().st_mode & 0o077:
                 raise ValueError("Signer files must be absolute owner-only files")

@@ -70,12 +70,15 @@ class GlobalSpot:
         self.fee_rate = decimal(rule["actualTakerRate"])
         if self.fee_asset not in ("USDT", asset) or self.fee_rate > D("0.0012"):
             raise VenueError("ACCOUNT_FEE_OUTSIDE_POLICY")
+        return self.available_balances(asset, require_trading=True)
+
+    def available_balances(self, asset, *, require_trading=False):
         types = self.request("GET", "/api/v1/account/type")
         spots = [r for r in types if str(r["accountType"]) == "1"]
         if len(spots) != 1 or str(spots[0]["accountId"]) != self.account_id:
             raise VenueError("KEY_MUST_RESOLVE_TO_ONE_SPOT_ACCOUNT")
         account = self.request("GET", "/api/v1/account", accountId=self.account_id)
-        if str(account["userId"]) != str(spots[0]["userId"]) or account.get("canTrade") is False:
+        if str(account["userId"]) != str(spots[0]["userId"]) or (require_trading and account.get("canTrade") is False):
             raise VenueError("ACCOUNT_ID_OR_PERMISSION_MISMATCH")
         balance = {r["asset"]: str(decimal(r["free"])) for r in account["balances"]}
         return balance.get(asset, "0"), balance.get("USDT", "0")

@@ -19,6 +19,7 @@ from .i18n import DEFAULT_LOCALE, t
 from .chat import MESSAGE_LIMITS, answer
 from .conversations import ConversationConflict, Conversations
 from .ledger import Conflict, Ledger
+from .v3_funded_sync import router as funded_publication_router
 from .v3_web import router_for
 
 FRONTEND_DIR = Path(__file__).parent / "static" / "react"
@@ -114,6 +115,7 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
         raise ValueError("Hosted API requires FLOWSHIELD_API_TOKEN with at least 32 characters.")
     app = FastAPI(title="FlowShield", version="0.3", openapi_url=None if hosted else "/openapi.json")
     app.include_router(router_for(ledger.path))
+    app.include_router(funded_publication_router)
     if api_token is not None:
         app.add_middleware(ApiTokenMiddleware, token=api_token)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts, www_redirect=False)
@@ -148,6 +150,16 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
         with ledger.connection() as db:
             db.execute("SELECT id FROM sessions LIMIT 1").fetchone()
         return {"status": "ok"}
+
+    @app.get("/api/v3/funded/results")
+    def funded_results():
+        from .v3_funded_evidence import EvidenceUnavailable, read_public_results
+
+        try:
+            return JSONResponse(read_public_results(), headers={"Cache-Control": "no-store"})
+        except EvidenceUnavailable:
+            return JSONResponse({"detail": t("api.fundedEvidenceUnavailable")}, status_code=503,
+                                headers={"Cache-Control": "no-store"})
 
     @app.get("/api/v3/market/{asset}")
     def live_market(asset: Literal["ETH", "BTC"]):
