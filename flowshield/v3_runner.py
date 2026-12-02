@@ -17,6 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
+from .i18n import t
 from .v3_engine import V3Engine
 from .v3_market import SCHEMA, capture, read_recording
 
@@ -148,7 +149,7 @@ def lock(engine, name, wait=True):
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
         except BlockingIOError as exc:
-            raise ValueError("Another run is starting. Try again shortly.") from exc
+            raise ValueError(t("replay.starting")) from exc
         with engine.connection() as db:
             db.executescript(RUNNER_DDL)
         yield
@@ -159,7 +160,7 @@ def ensure_session(engine, session, mode, source, settings=None):
         row = db.execute("SELECT mode,source,status FROM v3_sessions WHERE id=?", (session,)).fetchone()
     if row:
         if row["source"] != source or row["mode"] != mode:
-            raise ValueError("Session already belongs to a different source.")
+            raise ValueError(t("replay.sourceConflict"))
         return row["status"]
     engine.create(session, mode=mode, source=source, settings=settings)
     return "RUNNING"
@@ -175,7 +176,7 @@ def stored_paths(engine, parts):
         elif path.is_relative_to(home):
             result.append("volume:" + str(path.relative_to(home)))
         else:
-            raise ValueError("Store the recording on the ledger volume before replay.")
+            raise ValueError(t("replay.recordingVolume"))
     return result
 
 
@@ -188,7 +189,7 @@ def restore_paths(engine, inputs):
         elif item.startswith("volume:"):
             path = (home / item.removeprefix("volume:")).resolve()
             if not path.is_relative_to(home):
-                raise ValueError("Invalid recording location.")
+                raise ValueError(t("replay.location"))
         else:
             # Earlier ledgers stored host paths. Relocate known recording and bundle layouts.
             old = Path(item)
@@ -198,7 +199,7 @@ def restore_paths(engine, inputs):
                 index = old.parts.index("recordings")
                 path = (home / Path(*old.parts[index:])).resolve()
                 if not path.is_relative_to(home):
-                    raise ValueError("Invalid recording location.")
+                    raise ValueError(t("replay.location"))
             else:
                 path = old
         result.append(str(path))
@@ -230,7 +231,7 @@ def register(engine, session, kind, parts, digest, replay=False):
         )
         row = db.execute("SELECT digest,kind FROM v3_run_inputs WHERE session=?", (session,)).fetchone()
         if row["digest"] != digest or row["kind"] != kind:
-            raise ValueError("The session already has different recorded inputs.")
+            raise ValueError(t("replay.inputsConflict"))
 
 
 def generate(engine, session, kind, parts, digest, settings=None, replay=False):
@@ -255,15 +256,15 @@ def replay_run(engine, session):
         with engine.connection() as db:
             stored = db.execute("SELECT * FROM v3_run_inputs WHERE session=?", (session,)).fetchone()
             if not stored:
-                raise ValueError("This session has no sealed recording available.")
+                raise ValueError(t("replay.unavailable"))
             row = engine.row(db, session)
             if row["status"] != "COMPLETE":
-                raise ValueError("The source session is still running.")
+                raise ValueError(t("replay.inProgress"))
             parts = restore_paths(engine, stored["inputs"])
             kind, digest = stored["kind"], stored["digest"]
             actual = signature(list(synthetic_frames())) if kind == FIXTURE else file_digest(parts)
             if actual != digest:
-                raise ValueError("The source manifest changed.")
+                raise ValueError(t("replay.manifestChanged"))
             settings = row["settings"]
             # Identical evidence and settings share the same replay, including concurrent retries.
             key = [session, row["version"], digest, settings]
@@ -273,12 +274,12 @@ def replay_run(engine, session):
                 cached = db.execute("SELECT version FROM v3_sessions WHERE id=?", (target,)).fetchone()
                 if cached is None:
                     if count >= MAX_REPLAYS:
-                        raise ValueError("The demo replay limit has been reached.")
+                        raise ValueError(t("replay.limit"))
                     break
                 if cached["version"] == 1:
                     break
             else:
-                raise ValueError("The demo replay limit has been reached.")
+                raise ValueError(t("replay.limit"))
         generate(engine, target, kind, parts, digest, settings, replay=True)
         return engine.snapshot(target)
 

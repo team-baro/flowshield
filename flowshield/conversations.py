@@ -1,6 +1,7 @@
 import json
 from uuid import uuid4
 
+from .i18n import t
 from .chat import answer
 from .config import Changes, canonical
 from .ledger import Conflict, Ledger
@@ -73,7 +74,7 @@ class Conversations:
 
     def create(self, session: str):
         stamp = now_ms()
-        conversation = {"id": uuid4().hex, "title": "New conversation", "created_ms": stamp, "updated_ms": stamp}
+        conversation = {"id": uuid4().hex, "title": t("conversation.new"), "created_ms": stamp, "updated_ms": stamp}
         with self.ledger.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             self._session(db, session)
@@ -110,7 +111,7 @@ class Conversations:
                     if self._existing_turn(db, conversation, request_id, message):
                         return self._detail(db, session, conversation)
                 if isinstance(exc, Conflict):
-                    raise ConversationConflict("Those settings are already applied.") from exc
+                    raise ConversationConflict(t("conversation.applied")) from exc
                 raise
 
             with self.ledger.connection() as db:
@@ -137,7 +138,7 @@ class Conversations:
                 )
                 self._touch(db, conversation, message, completed, first=latest_id == 0)
                 return self._detail(db, session, conversation)
-        raise ConversationConflict("The conversation changed while preparing the reply. Send the message again.")
+        raise ConversationConflict(t("conversation.conflict"))
 
     @staticmethod
     def _session(db, session: str):
@@ -163,7 +164,7 @@ class Conversations:
         if saved is None:
             return False
         if saved["message"] != message:
-            raise ConversationConflict("This message request ID was already used for a different message.")
+            raise ConversationConflict(t("conversation.requestReuse"))
         return True
 
     @staticmethod

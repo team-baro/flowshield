@@ -9,6 +9,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Header, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field
 
+from .i18n import t, trade_label
 from .v3_engine import V3Engine, valid_settings
 
 Session = Annotated[str, Path(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$")]
@@ -75,10 +76,13 @@ def summarize(snap, message):
         k in text
         for k in ("setting", "risk appetite", "frequency", "target assets", "cooldown")
     ):
-        return (
-            f"Settings v{snap['version']}: position cap {settings['max_notional']} USDT, "
-            f"cooldown {settings['cooldown_seconds']} seconds, loss budget {settings['max_loss']} USDT. "
-            f"Target assets: {', '.join(settings['assets']) or 'none'}."
+        return t(
+            "run.settings",
+            version=snap["version"],
+            cap=settings["max_notional"],
+            cooldown=settings["cooldown_seconds"],
+            loss=settings["max_loss"],
+            assets=", ".join(settings["assets"]) or t("common.none"),
         )
     assets = [a for a in ("ETH", "BTC") if re.search(rf"\b{a.lower()}\b", text)] or [
         "ETH",
@@ -89,9 +93,15 @@ def summarize(snap, message):
     ]
     if any(k in text for k in ("compare", "strateg", "performance")):
         return (
-            "Zero-delay comparison on the same inputs (separate paper accounts):\n"
+            t("run.comparison.intro")
             + "\n".join(
-                f"{a['asset']} {a['policy']}: {Decimal(a['settled_pnl']):+.4f} USDT settled, {a['completed']} completed."
+                t(
+                    "run.comparison.account",
+                    asset=a["asset"],
+                    policy=trade_label(a["policy"]),
+                    pnl=Decimal(a["settled_pnl"]),
+                    completed=a["completed"],
+                )
                 for a in selected
             )
         )
@@ -119,48 +129,73 @@ def summarize(snap, message):
         )
         choices = [e for e in events if e["kind"] in preferred] if preferred else events
         if not choices:
-            return "No matching decision appears in the recent ledger for these assets."
+            return t("run.decision.noMatch")
         e = choices[0]
         return (
-            f"Event {e['id']} / {e['asset']} / {e['kind']}. {e['reason'].replace('_', ' ').lower()}."
-            + (f" Plan {e['plan_id']}." if e["plan_id"] else "")
-            + " Open the dashboard for the recorded observation and related decisions."
+            t(
+                "run.decision.event",
+                id=e["id"],
+                asset=e["asset"],
+                kind=trade_label(e["kind"]),
+                reason=trade_label(e["reason"]),
+            )
+            + (t("run.decision.plan", plan=e["plan_id"]) if e["plan_id"] else "")
+            + t("run.decision.openDashboard")
         )
     if any(
         k in text
         for k in ("position", "profit", "pnl", "p&l", "balance", "loss", "inventory")
     ):
-        lines = [
-            "AI ladder, zero added hedge delay. Each asset has its own paper account."
-        ]
+        lines = [t("run.positions.intro")]
         for a in selected:
             if a["policy"] != "ai_ladder":
                 continue
             b = a["balances"]
             lines.append(
-                f"{a['asset']}: {Decimal(a['settled_pnl']):+.4f} USDT settled P&L, {a['completed']} completed pairs."
+                t(
+                    "run.positions.account",
+                    asset=a["asset"],
+                    pnl=Decimal(a["settled_pnl"]),
+                    completed=a["completed"],
+                )
             )
             if b:
                 lines.append(
-                    f"DEX {Decimal(b['dex_base']):.8f} {a['asset']} / {Decimal(b['dex_quote']):.2f} USDT; "
-                    f"CEX {Decimal(b['cex_base']):.8f} {a['asset']} / {Decimal(b['cex_quote']):.2f} USDT."
+                    t(
+                        "run.positions.balances",
+                        dex_base=Decimal(b["dex_base"]),
+                        asset=a["asset"],
+                        dex_quote=Decimal(b["dex_quote"]),
+                        cex_base=Decimal(b["cex_base"]),
+                        cex_quote=Decimal(b["cex_quote"]),
+                    )
                 )
             if a["open_plan"]:
                 mark = a["open_mark_pnl"]
                 lines.append(
-                    f"Open P&L at the last observed book: {Decimal(mark):+.4f} USDT."
+                    t("run.positions.openPnl", mark=Decimal(mark))
                     if mark is not None
-                    else "Open P&L unavailable for the current book or fill status."
+                    else t("run.positions.unavailable")
                 )
                 plan = next(
                     (p for p in snap["plans"] if p["id"] == a["open_plan"]), None
                 )
                 if plan:
+                    residual = (
+                        t("run.positions.unconfirmed")
+                        if plan.get("unknown_leg")
+                        else plan["residual"] + " " + a["asset"]
+                    )
                     lines.append(
-                        f"Open plan {plan['id']}: {plan['state']}, residual {'unconfirmed' if plan.get('unknown_leg') else plan['residual'] + ' ' + a['asset']}."
+                        t(
+                            "run.positions.openPlan",
+                            plan=plan["id"],
+                            state=trade_label(plan["state"]),
+                            residual=residual,
+                        )
                     )
         return "\n".join(lines)
-    return "Ask about positions and P&L, a rejected signal, strategy comparisons or settings. Try: Set position size to 50 USDT."
+    return t("run.help")
 
 
 def router_for(path):
@@ -284,13 +319,13 @@ def router_for(path):
             }
             label, value = next(iter(changes.items()))
             labels = {
-                "assets": "target assets",
-                "max_loss": "loss budget in USDT",
-                "max_notional": "maximum position in USDT",
-                "cooldown_seconds": "trade cooldown in seconds",
+                "assets": t("run.setting.assets"),
+                "max_loss": t("run.setting.loss"),
+                "max_notional": t("run.setting.cap"),
+                "cooldown_seconds": t("run.setting.cooldown"),
             }
-            value = (", ".join(value) or "none") if isinstance(value, list) else value
-            text = f"Set the {labels[label]} to {value}? The change applies to subsequent paper decisions."
+            value = (", ".join(value) or t("common.none")) if isinstance(value, list) else value
+            text = t("run.proposal", label=labels[label], value=value)
         else:
             text = summarize(snap, body.message)
         with engine.connection() as db:
@@ -334,9 +369,9 @@ def router_for(path):
                 )
                 db.execute(
                     "INSERT INTO v3_dialogue(session,visitor,role,text) VALUES(?,?,'assistant',?)",
-                    (session, visitor, f"Settings v{version} confirmed."),
+                    (session, visitor, t("run.confirmed", version=version)),
                 )
-            return {"text": f"Settings v{version} confirmed."}
+            return {"text": t("run.confirmed", version=version)}
 
     @router.post("/{session}/replay")
     def replay(session: Session):

@@ -10,6 +10,7 @@ from decimal import Decimal as D
 from itertools import product
 from pathlib import Path
 
+from .i18n import t
 from .market import MarketError, walk
 from .paper import new_balance
 from .v3_selector import local_selection, select_candidate
@@ -42,25 +43,25 @@ def dump(value):
 
 def valid_settings(original, changes):
     if not isinstance(changes, dict) or changes.keys() - DEFAULTS.keys():
-        raise ValueError("Unknown paper setting")
+        raise ValueError(t("settings.unknown"))
     s = original | changes
     if type(s["max_notional"]) is not int or s["max_notional"] not in (25, 50, 100):
-        raise ValueError("Choose 25, 50 or 100 USDT")
+        raise ValueError(t("settings.size"))
     if type(s["cooldown_seconds"]) is not int or not 0 <= s["cooldown_seconds"] <= 3600:
-        raise ValueError("Choose a cooldown between 0 and 3600 seconds")
+        raise ValueError(t("settings.cooldown"))
     try:
         loss = D(str(s["max_loss"]))
         if not loss.is_finite() or not 0 < loss <= 2:
-            raise ValueError("Choose a loss budget above zero and at most 2 USDT")
+            raise ValueError(t("settings.loss"))
     except ArithmeticError as exc:
-        raise ValueError("Choose a loss budget above zero and at most 2 USDT") from exc
+        raise ValueError(t("settings.loss")) from exc
     assets = s["assets"]
     if (
         not isinstance(assets, list)
         or any(a not in ("ETH", "BTC") for a in assets)
         or len(set(assets)) != len(assets)
     ):
-        raise ValueError("Choose ETH and/or BTC")
+        raise ValueError(t("settings.assets"))
     return s | {"max_loss": str(loss), "assets": sorted(assets)}
 
 
@@ -288,7 +289,7 @@ class V3Engine:
     def configure_in(self, db, session, changes, expected_version):
         row = self.row(db, session)
         if row["version"] != expected_version:
-            raise ValueError("Settings version has changed")
+            raise ValueError(t("settings.version"))
         s = valid_settings(row["settings"], changes)
         version = expected_version + 1
         db.execute(

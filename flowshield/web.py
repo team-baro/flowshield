@@ -2,6 +2,7 @@ import json
 import os
 import re
 from hmac import compare_digest
+from importlib.resources import files
 from ipaddress import AddressValueError, IPv4Address, IPv6Address
 from pathlib import Path
 from typing import Annotated, Literal
@@ -14,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .i18n import DEFAULT_LOCALE, t
 from .chat import MESSAGE_LIMITS, answer
 from .conversations import ConversationConflict, Conversations
 from .ledger import Conflict, Ledger
@@ -68,7 +70,7 @@ class ApiTokenMiddleware:
                 path = path[len(root):]
             if (path == "/api" or path.startswith("/api/")) and not self._authorized(scope):
                 response = JSONResponse(
-                    {"detail": "A valid API token is required."},
+                    {"detail": t("api.token")},
                     status_code=401,
                     headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
                 )
@@ -84,24 +86,7 @@ class ApiTokenMiddleware:
         return scheme.lower() == b"bearer" and compare_digest(token.lstrip(b" "), self.token)
 
 
-BUILD_REQUIRED = """<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Start the FlowShield web app</title>
-</head>
-<body>
-  <main>
-    <h1>Start the FlowShield web app</h1>
-    <p>Run these commands from the repository root.</p>
-    <pre>npm --prefix frontend ci
-npm --prefix frontend run dev</pre>
-    <p>Open <a href="http://localhost:3000">the FlowShield app</a>.</p>
-    <p>The <a href="/docs">API documentation</a> is available now.</p>
-  </main>
-</body>
-</html>"""
+BUILD_REQUIRED = files("flowshield").joinpath("locales", f"start-web.{DEFAULT_LOCALE}.html").read_text(encoding="utf-8")
 Session = Annotated[str, RoutePath(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$")]
 Item = Annotated[int, RoutePath(ge=1)]
 Conversation = Annotated[str, RoutePath(pattern=r"^[a-f0-9]{32}$")]
@@ -138,17 +123,17 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
 
     @app.exception_handler(KeyError)
     async def missing(request, error):
-        return JSONResponse({"detail": "The requested session, record, conversation, or settings proposal could not be found."},
+        return JSONResponse({"detail": t("api.missing")},
                             status_code=404)
 
     @app.exception_handler(Conflict)
     async def conflict(request, error):
-        return JSONResponse({"detail": "Settings have changed. Request a new proposal and try again."},
+        return JSONResponse({"detail": t("api.stale")},
                             status_code=409)
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request, error):
-        detail = "Check the request and try again."
+        detail = t("api.invalid")
         if any(item["loc"] == ("body", "message") for item in error.errors()):
             detail = MESSAGE_LIMITS
         return JSONResponse({"detail": detail}, status_code=422)
@@ -189,7 +174,7 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
     def latest():
         session = ledger.latest()
         if session is None:
-            raise HTTPException(404, "There are no recorded sessions yet.")
+            raise HTTPException(404, t("api.noSessions"))
         return ledger.dashboard(session)
 
     @app.get("/api/sessions")
@@ -225,7 +210,7 @@ def create_app(ledger: Ledger, *, frontend_dir: Path = FRONTEND_DIR, hosted: boo
         try:
             return answer(ledger, session, body.message)
         except Conflict as exc:
-            raise HTTPException(409, "Those settings are already applied.") from exc
+            raise HTTPException(409, t("api.applied")) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 

@@ -19,6 +19,7 @@ from eth_abi.exceptions import DecodingError
 from websockets.exceptions import WebSocketException
 from websockets.sync.client import connect
 
+from .i18n import t
 from .config import canonical
 from .market import MarketError, Rpc, _levels, call_at, now_ms, unpack, walk
 
@@ -402,27 +403,27 @@ def read_recording(path):
     manifest = json.loads(Path(str(path) + ".manifest.json").read_text())
     with path.open("rb") as f:
         if manifest.get("schema") != SCHEMA:
-            raise ValueError("Recording schema mismatch")
+            raise ValueError(t("recording.schema"))
         size = manifest.get("byte_count", os.fstat(f.fileno()).st_size)
         if not isinstance(size, int) or size < 0:
-            raise ValueError("Invalid recording size")
+            raise ValueError(t("recording.invalidSize"))
         if manifest.get("complete", True) and os.fstat(f.fileno()).st_size != size:
-            raise ValueError("Recording size mismatch")
+            raise ValueError(t("recording.sizeMismatch"))
         digest = hashlib.sha256()
         remaining = size
         while remaining:
             chunk = f.read(min(remaining, 1 << 20))
             if not chunk:
-                raise ValueError("Recording truncated")
+                raise ValueError(t("recording.truncated"))
             digest.update(chunk)
             remaining -= len(chunk)
         if digest.hexdigest() != manifest.get("sha256"):
-            raise ValueError("Recording checksum mismatch")
+            raise ValueError(t("recording.checksum"))
         f.seek(0)
         while f.tell() < size:
             row = json.loads(f.readline(size - f.tell()))
             if row.get("schema") != SCHEMA or row.get("asset") not in ASSETS or row.get("source") != SOURCE:
-                raise ValueError("Invalid capture row")
+                raise ValueError(t("recording.invalidRow"))
             yield row
 
 

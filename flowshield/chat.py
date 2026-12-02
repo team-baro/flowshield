@@ -5,35 +5,36 @@ from decimal import Decimal
 
 import httpx
 
+from .i18n import t
 from .config import Changes
 from .ledger import Ledger
 
 REASONS = {
-    "BELOW_THRESHOLD": "expected return below the threshold after costs",
-    "INSUFFICIENT_INVENTORY": "insufficient inventory on one market",
-    "STATE_CONSUMED": "order book or pool state already used for a fill",
-    "RECHECK_NOT_FRESH": "no fresh block and order book to confirm the signal",
-    "STALE": "stale quote or block",
-    "LOSS_BUDGET": "cumulative loss budget exceeded",
-    "TRADE_COOLDOWN": "trade cooldown still active",
-    "PAIR_LIMIT": "paired trade limit reached",
-    "ASSET_DISABLED": "HSK paper trading disabled",
-    "RPC_UNAVAILABLE": "HSK RPC unavailable",
-    "RPC_CALL_FAILED": "HSK RPC call failure",
-    "GATE_UNAVAILABLE": "Gate quotes unavailable",
-    "DEPTH_INSUFFICIENT": "insufficient order book depth",
-    "BOOK_INVALID": "invalid Gate order book",
-    "BOOK_CROSSED": "best bid met or exceeded best ask",
-    "BLOCK_UNAVAILABLE": "HSK block unavailable",
-    "BLOCK_REORG": "HSK block hash changed during validation",
-    "NO_LIQUIDITY": "no active pool liquidity",
-    "FUTURE_TIMESTAMP": "future market timestamp",
-    "TIME_REVERSED": "out-of-order observation",
-    "SOURCE_MALFORMED": "invalid market data",
-    "QUOTE_INVALID": "invalid pool quote",
-    "QUANTITY_INVALID": "invalid order size",
-    "QUANTITY_CHANGED": "quote size changed during the session",
-    "GATE_ORDER_LIMIT": "order size outside Gate's limits",
+    "BELOW_THRESHOLD": t("legacy.reason.BELOW_THRESHOLD"),
+    "INSUFFICIENT_INVENTORY": t("legacy.reason.INSUFFICIENT_INVENTORY"),
+    "STATE_CONSUMED": t("legacy.reason.STATE_CONSUMED"),
+    "RECHECK_NOT_FRESH": t("legacy.reason.RECHECK_NOT_FRESH"),
+    "STALE": t("legacy.reason.STALE"),
+    "LOSS_BUDGET": t("legacy.reason.LOSS_BUDGET"),
+    "TRADE_COOLDOWN": t("legacy.reason.TRADE_COOLDOWN"),
+    "PAIR_LIMIT": t("legacy.reason.PAIR_LIMIT"),
+    "ASSET_DISABLED": t("legacy.reason.ASSET_DISABLED"),
+    "RPC_UNAVAILABLE": t("legacy.reason.RPC_UNAVAILABLE"),
+    "RPC_CALL_FAILED": t("legacy.reason.RPC_CALL_FAILED"),
+    "GATE_UNAVAILABLE": t("legacy.reason.GATE_UNAVAILABLE"),
+    "DEPTH_INSUFFICIENT": t("legacy.reason.DEPTH_INSUFFICIENT"),
+    "BOOK_INVALID": t("legacy.reason.BOOK_INVALID"),
+    "BOOK_CROSSED": t("legacy.reason.BOOK_CROSSED"),
+    "BLOCK_UNAVAILABLE": t("legacy.reason.BLOCK_UNAVAILABLE"),
+    "BLOCK_REORG": t("legacy.reason.BLOCK_REORG"),
+    "NO_LIQUIDITY": t("legacy.reason.NO_LIQUIDITY"),
+    "FUTURE_TIMESTAMP": t("legacy.reason.FUTURE_TIMESTAMP"),
+    "TIME_REVERSED": t("legacy.reason.TIME_REVERSED"),
+    "SOURCE_MALFORMED": t("legacy.reason.SOURCE_MALFORMED"),
+    "QUOTE_INVALID": t("legacy.reason.QUOTE_INVALID"),
+    "QUANTITY_INVALID": t("legacy.reason.QUANTITY_INVALID"),
+    "QUANTITY_CHANGED": t("legacy.reason.QUANTITY_CHANGED"),
+    "GATE_ORDER_LIMIT": t("legacy.reason.GATE_ORDER_LIMIT"),
 }
 POLICIES = {
     "original_30bps": "+30 bps",
@@ -57,11 +58,9 @@ ENGLISH_SETTINGS = {
 }
 TIME_SETTINGS = {"poll_seconds", "trade_cooldown_seconds"}
 SECONDS = {"seconds", "second", "sec", "s"}
-UNSUPPORTED_ASSET = "HSK is the only supported asset."
-SETTINGS_LIMITS = ("Use an order size above 0 and up to 250 USDT, a whole-second polling interval "
-                   "from 5 to 60 seconds, a trade cooldown of 0 or more whole seconds, "
-                   "and a loss budget above 0 and up to 2 USDT.")
-MESSAGE_LIMITS = "Enter a message between 1 and 500 characters."
+UNSUPPORTED_ASSET = t("legacy.validation.asset")
+SETTINGS_LIMITS = t("legacy.validation.limits")
+MESSAGE_LIMITS = t("legacy.validation.message")
 CONTROL_VERB = r"(?:set|change|adjust|update)"
 FOLLOW_UP = r"^(?:what about|how about|and|그럼|그러면|그리고)\b"
 
@@ -77,7 +76,7 @@ def _settings(message: str) -> Changes | None:
             if field == "trade_cooldown_seconds":
                 cooldown_match = match
             if field == "notional" and re.match(r"\s*W?HSK", message[match.end():], re.I):
-                raise ValueError("Enter the order size in USDT.")
+                raise ValueError(t("legacy.validation.usdt"))
             changes[field] = match.group(1)
     for field, name in ENGLISH_SETTINGS.items():
         match = re.search(rf"\b{CONTROL_VERB}\s+(?:the\s+)?{name}\s+(?:to\s+)?"
@@ -86,8 +85,8 @@ def _settings(message: str) -> Changes | None:
             value, unit = match.groups()
             valid_units = SECONDS if field in TIME_SETTINGS else {"usdt"}
             if unit and unit.lower() not in valid_units:
-                expected = "whole seconds" if field in TIME_SETTINGS else "USDT"
-                raise ValueError(f"Enter this setting in {expected}.")
+                expected = t("legacy.validation.seconds") if field in TIME_SETTINGS else "USDT"
+                raise ValueError(t("legacy.validation.unit", unit=expected))
             changes[field] = value
     if re.search(r"(?<![A-Za-z0-9])(?:BTC|ETH|SOL|XRP|DOGE|BNB)(?![A-Za-z0-9])|비트코인|이더리움|솔라나|리플", message, re.I):
         raise ValueError(UNSUPPORTED_ASSET)
@@ -159,7 +158,7 @@ def _intent(message: str) -> tuple[str, bool]:
 
 def _number(value):
     if value is None:
-        return "unavailable"
+        return t("legacy.unavailable")
     return f"{Decimal(value):,.4f}".rstrip("0").rstrip(".")
 
 
@@ -226,7 +225,7 @@ def _evidence(events, account=None, kind=None):
 
 
 def _reason_counts(stats):
-    return ", ".join(f"{REASONS.get(key, 'unclassified reason')} ({count})" for key, count in stats)
+    return ", ".join(t("legacy.reason.count", reason=REASONS.get(key, t("legacy.reason.other")), count=count) for key, count in stats)
 
 
 def answer(ledger: Ledger, session: str, message: str, *, context: Sequence[str] = ()) -> dict:
@@ -236,46 +235,59 @@ def answer(ledger: Ledger, session: str, message: str, *, context: Sequence[str]
     changes = _settings(message)
     if changes:
         proposal = ledger.propose(session, changes)
-        templates = {"notional": "set the order size to {value} USDT",
-                     "poll_seconds": "set the polling interval to {value} seconds",
-                     "trade_cooldown_seconds": "set the trade cooldown to {value} seconds",
-                     "max_loss": "set the loss budget to {value} USDT"}
+        templates = {"notional": "legacy.proposal.size",
+                     "poll_seconds": "legacy.proposal.poll",
+                     "trade_cooldown_seconds": "legacy.proposal.cooldown",
+                     "max_loss": "legacy.proposal.loss"}
         descriptions = []
         for key, value in proposal["changes"].items():
             if key == "enabled":
-                descriptions.append("enable HSK" if value else "disable HSK")
+                descriptions.append(t("legacy.proposal.enable") if value else t("legacy.proposal.disable"))
             else:
-                descriptions.append(templates[key].format(value=value))
-        return {"text": "Confirm to " + ", ".join(descriptions) + ". The change applies from the next signal.",
+                descriptions.append(t(templates[key], value=value))
+        return {"text": t("legacy.proposal.confirm", changes=", ".join(descriptions)),
                 "evidence": [], "proposal": proposal, "kind": "proposal"}
 
     snapshot = ledger.dashboard(session)
     meta, accounts = snapshot["session"], snapshot["accounts"]
     intent, cost, threshold, single_strategy, degraded = _inquiry(message, context)
     if intent == "settings":
-        asset_status = "enabled" if meta["enabled"] else "disabled"
-        return {"text": f"The target order size is {meta['notional']} USDT, the trade cooldown is "
-                        f"{meta['trade_cooldown_seconds']} seconds, and the loss budget is {meta['max_loss']} USDT. "
-                        f"HSK is the only supported asset and is currently {asset_status}. "
-                        f"Market data is polled every {meta['poll_seconds']} seconds.",
-                "evidence": [], "kind": "settings"}
+        asset_status = t("legacy.enabled") if meta["enabled"] else t("legacy.disabled")
+        text = t(
+            "legacy.settings",
+            size=meta["notional"],
+            cooldown=meta["trade_cooldown_seconds"],
+            loss=meta["max_loss"],
+            status=asset_status,
+            poll=meta["poll_seconds"],
+        )
+        return {"text": text, "evidence": [], "kind": "settings"}
     events = ledger.events(session, limit=120)
     selected = _select_account(accounts, cost, threshold)
-    cost_label = "Base costs" if selected["cost"] == "base" else "Stress costs"
-    account_label = f"{cost_label} at {POLICIES.get(selected['policy'], selected['threshold'])}"
+    cost_label = t("legacy.cost.base") if selected["cost"] == "base" else t("legacy.cost.stress")
+    account_label = t(
+        "legacy.account",
+        cost=cost_label,
+        threshold=POLICIES.get(selected["policy"], selected["threshold"]),
+    )
     selected_evidence = _evidence(events, selected["id"])
     if intent == "reason":
         routing = {"kind": "rejections", "account_id": selected["id"]}
         if not meta["observed"]:
             phrase = _reason_counts(meta["market_reasons"].items())
-            text = "This session has no valid market observations yet."
+            text = t("legacy.market.empty")
             if phrase:
-                text += f" Recorded reasons include {phrase}."
+                text += t("legacy.rejection.recorded", reasons=phrase)
             return {"text": text, "evidence": _evidence(events, kind="MARKET_REJECTED")} | routing
         stats = sorted(selected["reasons"].items(), key=lambda item: -item[1])[:3]
         phrase = _reason_counts(stats)
-        text = (f"{account_label} recorded {selected['signals']} signals and {selected['count']} paired paper trades."
-                + (f" The top rejection reasons were {phrase}." if phrase else " This account has no recorded rejections."))
+        text = t(
+            "legacy.rejection.count",
+            account=account_label,
+            signals=selected["signals"],
+            count=selected["count"],
+        )
+        text += t("legacy.rejection.top", reasons=phrase) if phrase else t("legacy.rejection.none")
         top_reasons = {reason for reason, _ in stats}
         rejected = (item for item in events if item["reason"] in top_reasons)
         evidence = _evidence(rejected, selected["id"], "REJECTED") if phrase else selected_evidence
@@ -284,30 +296,34 @@ def answer(ledger: Ledger, session: str, message: str, *, context: Sequence[str]
         routing = {"kind": "positions", "account_id": selected["id"]}
         b = selected["balances"]
         if not b:
-            return {"text": "Paper balances become available after the first valid market observation.",
+            return {"text": t("legacy.balances.unavailable"),
                     "evidence": _evidence(events)} | routing
-        return {"text": f"{account_label}. HSKSwap holds {_number(b['dex_base'])} WHSK and "
-                        f"{_number(b['dex_quote'])} USDT. Gate holds {_number(b['cex_base'])} HSK and "
-                        f"{_number(b['cex_quote'])} USDT. Net paper PnL is {_number(selected['net'])} USDT.",
-                "evidence": selected_evidence} | routing
+        text = t(
+            "legacy.balances",
+            account=account_label,
+            dex_base=_number(b["dex_base"]),
+            dex_quote=_number(b["dex_quote"]),
+            cex_base=_number(b["cex_base"]),
+            cex_quote=_number(b["cex_quote"]),
+            pnl=_number(selected["net"]),
+        )
+        return {"text": text, "evidence": selected_evidence} | routing
     if intent == "compare":
         routing = {"kind": "comparison", "account_id": selected["id"]}
         if single_strategy:
-            pnl = ("PnL is unavailable." if selected["excess_pnl"] is None
-                   else f"Net paper PnL is {_number(selected['net'])} USDT.")
-            return {"text": f"{account_label} recorded {selected['count']} paired paper trades. {pnl}",
+            pnl = (t("legacy.pnl.unavailable") if selected["excess_pnl"] is None
+                   else t("legacy.pnl.net", pnl=_number(selected["net"])))
+            return {"text": t("legacy.comparison.account", account=account_label, count=selected["count"], pnl=pnl),
                     "evidence": selected_evidence} | routing
         rows = sorted((a for a in accounts if a["cost"] == selected["cost"]),
                       key=lambda a: -a["threshold"])
         values = []
         for row in rows:
-            profit = f"{_number(row['excess_pnl'])} USDT" if row["excess_pnl"] is not None else "PnL unavailable"
-            values.append(f"{row['threshold']:+} bps had {row['count']} trades ({profit})")
-        return {"text": (f"Paper results using {cost_label.lower()}. {', '.join(values)}. "
-                         "The -10 bps strategy allows small losses to test trade frequency."),
+            profit = t("legacy.pnl.usdt", amount=_number(row["excess_pnl"])) if row["excess_pnl"] is not None else t("legacy.pnl.shortUnavailable")
+            values.append(t("legacy.comparison.row", threshold=row["threshold"], count=row["count"], profit=profit))
+        return {"text": t("legacy.comparison", cost=cost_label.lower(), results=", ".join(values)),
                 "evidence": selected_evidence} | routing
-    text = ("Ask why a trade was rejected, show balances and PnL, or compare strategies. "
-            "To propose a setting change, try 'Set trade cooldown to 20 seconds'.")
+    text = t("legacy.help")
     if degraded:
-        text = "The assistant model is unavailable. " + text
+        text = t("legacy.modelUnavailable") + text
     return {"text": text, "evidence": [], "degraded": degraded, "kind": "help"}
