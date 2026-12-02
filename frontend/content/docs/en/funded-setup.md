@@ -42,7 +42,7 @@ A window can finish with zero trades. Entry needs an eligible AI selection, a fr
 
 ## Rehearse on HashKey testnet first
 
-Open the [Testnet dashboard](/dashboard?view=testnet) for two live, block-pinned HSKSwap quotes. The dashboard reads chain 133. The ETH and BTC pools use test tokens. An execution appears after the operator publishes a matched testnet swap receipt and authenticated Global SIM fill. The mainnet dashboard has a separate ledger and publication.
+Open the [Testnet dashboard](/dashboard?view=testnet) for two live, block-pinned HSKSwap quotes. The dashboard reads chain 133. The ETH and BTC pools use test tokens. The **Confirmed two-pool trades** section links the BTC and ETH HSKSwap rehearsals. Each settled both legs on-chain using a team-funded exit pool. The **HSKSwap and Global SIM settlement** section requires a matched DEX receipt and authenticated exchange fill. [Read the receipts](/docs/hackathon-track) The mainnet dashboard has a separate ledger and publication.
 
 Use a test-only wallet, [test HSK for gas](https://docs.hskchain.net/docs/Build-on-HashKey-Chain/Tools/Faucet), input tokens from the displayed pool, and a [HashKey Global sandbox account](https://hashkeyglobal-apidoc.readme.io/reference/test-our-sandbox). A DEX buy also needs base inventory in the SIM account. Check that the exchange accepts a SIM IOC before starting a paired run. [Operator commands](https://github.com/team-baro/flowshield/blob/main/docs/testnet.md)
 

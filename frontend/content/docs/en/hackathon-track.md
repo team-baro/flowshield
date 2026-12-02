@@ -27,6 +27,17 @@ For a presentation without network access to the venues, the local seed includes
 
 The chart prices a single direction at a fixed size in the 35-second recording. Each point represents an observation. A completed pair also needs an eligible account, a fresh recheck and a filled hedge. Compare the AI ladder, deterministic baseline and fixed-100 control at the same delay to see how their actual decisions differ. [Strategy comparison](/dashboard?run=market-replay&view=strategies)
 
+## Read the two HSKSwap receipts
+
+Open **Confirmed two-pool trades** on the Testnet dashboard. Choose BTC to follow one purchase and sale from start to finish. Both swaps share one transaction hash. [Testnet dashboard](/dashboard?view=testnet)
+
+| Step | BTC example |
+| --- | --- |
+| Buy in pool A | The wallet spent 0.001600 tUSDT to buy 2 satoshis of test BTC. |
+| Sell in pool B | The router sold both satoshis for 0.001751 tUSDT. If this sale had failed, the purchase would have reverted too. |
+
+The second receipt follows the same route structure for test ETH. For each trade the team set pool B's price, supplied its liquidity and withdrew it after the trade. The wallet's swap proceeds exclude gas and the team's liquidity position. These receipts establish on-chain execution under those conditions. A naturally occurring profitable spread and a HashKey Global hedge require separate evidence. [BTC receipt](https://testnet-explorer.hskchain.net/tx/0x96ccaf7f147662bc8bbe85de28f82655fe50b0cb58a1efc7e46109eaa53f3953) and [ETH receipt](https://testnet-explorer.hskchain.net/tx/0x6ce94343fcb7710f9201c3a95d6e31b657e068d482ba9f8a26b580ea37b47a4f)
+
 ## Scope of the evidence
 
 The market recording demonstrates decision traceability. The synthetic stop demonstrates how a loss reaches the ledger. Sustained profitability would require longer out-of-sample market windows, fees, gas, delayed and partial hedges, and every open exposure. Each run starts fresh comparison accounts.

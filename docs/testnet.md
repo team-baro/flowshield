@@ -1,6 +1,6 @@
 # Rehearse a DEX-first pair on chain 133
 
-Open the [Testnet dashboard](https://flowshield-three.vercel.app/dashboard?view=testnet). Each 25 tUSDT quote identifies the testnet block and pool. The testnet worker uses the pinned HSKSwap factory, router, Quoter, test tokens and the Global SIM REST and WebSocket origins. Confirmed pairs require both a canonical DEX receipt and authenticated SIM fills. [Chain settings](https://docs.hskchain.net/docs/Build-on-HashKey-Chain/network-info) and [SIM access](https://hashkeyglobal-apidoc.readme.io/reference/test-our-sandbox).
+Open the [Testnet dashboard](https://flowshield-three.vercel.app/dashboard?view=testnet). Each 25 tUSDT quote identifies the testnet block and pool. The testnet worker uses the pinned HSKSwap factory, router, Quoter, test tokens and the Global SIM REST and WebSocket origins. The HSKSwap and Global SIM settlement panel requires both a canonical DEX receipt and authenticated SIM fills. The separate [two-pool trades](#confirmed-two-pool-trades-without-global-sim) have public receipts for both DEX legs. [Chain settings](https://docs.hskchain.net/docs/Build-on-HashKey-Chain/network-info) and [SIM access](https://hashkeyglobal-apidoc.readme.io/reference/test-our-sandbox).
 
 ## Verify and deploy
 
@@ -57,4 +57,10 @@ FlowShield exchanged 0.055 test HSK for the test USDT used by a separate set of 
 | BTC | 0.0016 | 0.00000002 | 0.001751 | 0.000255572317 | [Block 36,515,091](https://testnet-explorer.hskchain.net/tx/0x96ccaf7f147662bc8bbe85de28f82655fe50b0cb58a1efc7e46109eaa53f3953) |
 | ETH | 0.00044 | 0.000000174579136611 | 0.000482 | 0.000238747509 | [Block 36,515,114](https://testnet-explorer.hskchain.net/tx/0x6ce94343fcb7710f9201c3a95d6e31b657e068d482ba9f8a26b580ea37b47a4f) |
 
-The [evidence file](../frontend/public/evidence/testnet-dex-roundtrips.json) lists the token contracts, pool addresses, funding, liquidity deposits and withdrawals. Each receipt contains two pool swap events. The amounts of the intermediate asset match and the wallet's base balance was unchanged across the transaction block.
+### How to read the BTC receipt
+
+1. Open the BTC block link above and select **Logs**. Find the two `Swap` events by matching their emitting addresses to `pool_in` and `pool_out` in the evidence file.
+2. Read the amounts from each pool's perspective. The first pool received 1,600 raw tUSDT units and released 2 satoshis. The second received those 2 satoshis and released 1,751 raw tUSDT units. This tUSDT has six decimals.
+3. Both events share one transaction hash. A failure on the return swap would revert the purchase too. The wallet's BTC balance was the same before and after this transaction.
+
+The 151 raw units are the difference between the wallet's two swap amounts. The team also funded the pool that paid the higher price and paid gas in test HSK. Assessing a trading strategy's profit would require accounting for both positions and gas against independently available prices. The ETH receipt records the same sequence with test ETH. The evidence file includes each pool address and the transactions that added and withdrew the team's liquidity. [Evidence file](../frontend/public/evidence/testnet-dex-roundtrips.json)
