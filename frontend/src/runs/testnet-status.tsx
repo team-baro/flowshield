@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { locale, t } from "@/i18n";
 import { usePublicSnapshot } from "./use-public-snapshot";
+import { standaloneSwap } from "./testnet-swap-proof";
 
 interface TestQuote {
   asset: "ETH" | "BTC";
@@ -86,6 +87,43 @@ function validObservation(value: unknown): value is TestnetObservation {
     validSettlement(observation.dex_tx, observation.cex_fill);
 }
 
+function StandaloneSwap() {
+  const receipt = standaloneSwap;
+  return (
+    <Card className="gap-0 py-0 shadow-none">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3 sm:px-5">
+        <div>
+          <h2 className="text-sm font-semibold">{t("runs.testnet.standalone")}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("runs.testnet.standaloneDescription")}</p>
+        </div>
+        <a className="inline-flex items-center gap-1 rounded-sm text-xs underline underline-offset-4"
+          href={explorer + "/tx/" + receipt.transaction} target="_blank" rel="noopener noreferrer">
+          {t("runs.testnet.standaloneReceipt")}<ArrowUpRight className="size-3" aria-hidden="true" />
+        </a>
+      </header>
+      <dl className="grid gap-3 px-4 py-4 sm:grid-cols-3 sm:px-5">
+        <div className="min-w-0">
+          <dt className="text-xs text-muted-foreground">{t("runs.testnet.standaloneSpent")}</dt>
+          <dd className="mt-1 wrap-anywhere text-sm font-medium tabular-nums">{receipt.whskSpent}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs text-muted-foreground">{t("runs.testnet.standaloneReceived")}</dt>
+          <dd className="mt-1 wrap-anywhere text-sm font-medium tabular-nums">{receipt.usdtReceived}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("runs.market.hashKeyBlock")}</dt>
+          <dd className="mt-1">
+            <a className="inline-flex items-center gap-1 rounded-sm text-sm underline underline-offset-4"
+              href={explorer + "/block/" + receipt.blockHash} target="_blank" rel="noopener noreferrer">
+              {receipt.block}<ArrowUpRight className="size-3" aria-hidden="true" />
+            </a>
+          </dd>
+        </div>
+      </dl>
+    </Card>
+  );
+}
+
 export function TestnetStatus() {
   const { data, loading, refresh, error } = usePublicSnapshot("/api/v3/testnet/status", validObservation);
   return (
@@ -113,14 +151,14 @@ export function TestnetStatus() {
                   return (
                     <section key={quote.asset} className="grid min-w-0 gap-3 px-4 py-4 sm:px-5">
                       <h3 className="font-semibold tracking-tight">{pair}</h3>
-                      <dl className="grid grid-cols-2 gap-x-3 gap-y-3">
+                      <dl className="grid grid-cols-[minmax(5rem,1fr)_minmax(0,2fr)] gap-x-3 gap-y-3">
                         <div>
                           <dt className="text-xs text-muted-foreground">{t("runs.testnet.input")}</dt>
                           <dd className="mt-0.5 break-words text-sm font-medium tabular-nums">{t("runs.testnet.tusdt", { amount: quote.quote_input })}</dd>
                         </div>
                         <div>
                           <dt className="text-xs text-muted-foreground">{t("runs.testnet.output")}</dt>
-                          <dd className="mt-0.5 break-all text-sm font-medium tabular-nums">{t(quote.asset === "ETH" ? "runs.testnet.teth" : "runs.testnet.tbtc", { amount: quote.base_output })}</dd>
+                          <dd className="mt-0.5 wrap-anywhere text-sm font-medium tabular-nums">{t(quote.asset === "ETH" ? "runs.testnet.teth" : "runs.testnet.tbtc", { amount: quote.base_output })}</dd>
                         </div>
                         <div className="col-span-full min-w-0">
                           <dt className="text-xs text-muted-foreground">{t("runs.testnet.pool")}</dt>
@@ -148,6 +186,7 @@ export function TestnetStatus() {
             </>
           )}
         </Card>
+        <StandaloneSwap />
         {data && (
           <Card className="gap-0 py-0 shadow-none">
             <h2 className="border-b px-4 py-3 text-sm font-semibold sm:px-5">{t("runs.testnet.execution")}</h2>

@@ -41,3 +41,9 @@ The ETH and BTC executors were deployed on chain 133 and their runtime hashes we
 | --- | --- | --- |
 | ETH | `0x09b991c2c8caa51d9eb9dd8752f7736c3b8eb9f3` | [36,513,236](https://testnet-explorer.hskchain.net/tx/0x9599131b8d4d97906f3144777d3f92340b2b8ee351e59b750d608eddadb09719) |
 | BTC | `0x03624577d050cd6c6b2120ae49b6abc27704ff63` | [36,513,255](https://testnet-explorer.hskchain.net/tx/0xc6c89bf0fb56581612f0910a653dc8e5186d0b89e547ce7e2f327d7098d992d4) |
+
+## Verified standalone HSKSwap execution
+
+At block 36,513,988 on chain 133, a separate FlowShield executor sold 0.0005 WHSK for 0.032926053821518213 test USDT through the 0.3% pool at `0xc076fb478b77633736738579c7f48d2539604a50`. The output token in this pool uses 18 decimals. The transaction's executor event and pool swap agree with the treasury balance changes. The operator then paused the executor at `0xe0266261499a7f2601dabeebffc9c2fba5873dae`. Remaining treasury-to-executor and executor-to-router spending allowances were zero. [Swap receipt](https://testnet-explorer.hskchain.net/tx/0xf97ba30c63fec22491ae6339a79a927dd41f490b5cca54499602faf07a87b28d), [raw RPC receipt](evidence/testnet-whsk-swap-receipt.json) and [pause transaction](https://testnet-explorer.hskchain.net/tx/0xafe7056ec5fff079ebc6f5c0ae48c2caac53c6c6fbf7c0c3eb8a8f7f148233bf).
+
+This rehearsal exercised the DEX leg with test assets. The ETH/BTC strategy uses separate pools with 6-decimal tUSDT. Its first paired testnet swap and authenticated Global SIM hedge are pending.
