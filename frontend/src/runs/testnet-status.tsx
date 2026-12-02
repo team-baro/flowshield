@@ -45,6 +45,10 @@ interface TestnetObservation {
 }
 
 const explorer = "https://testnet-explorer.hskchain.net";
+const deployments = {
+  ETH: "0x9599131b8d4d97906f3144777d3f92340b2b8ee351e59b750d608eddadb09719",
+  BTC: "0xc6c89bf0fb56581612f0910a653dc8e5186d0b89e547ce7e2f327d7098d992d4",
+} as const;
 const utc = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 
 function validQuote(value: unknown): value is TestQuote {
@@ -128,6 +132,9 @@ export function TestnetStatus() {
                           </dd>
                         </div>
                       </dl>
+                      <a className="inline-flex w-fit items-center gap-1 text-xs underline underline-offset-4" href={explorer + "/tx/" + deployments[quote.asset]} target="_blank" rel="noopener noreferrer">
+                        {t("runs.testnet.deploymentReceipt")}<ArrowUpRight className="size-3" aria-hidden="true" />
+                      </a>
                     </section>
                   );
                 })}

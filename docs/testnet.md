@@ -32,3 +32,12 @@ Export the most recent fully settled pair and upload the verified result using t
 uv run --locked python -m flowshield.testnet export --config "$private_dir/eth.json" --output "$private_dir/pair.json"
 uv run --locked python -m flowshield.v3_funded_sync --testnet --file "$private_dir/pair.json" --origin https://flowshield-api-production.up.railway.app
 ```
+
+## Confirmed testnet deployments
+
+The ETH and BTC executors were deployed on chain 133 and their runtime hashes were checked against the simulated constructor output. Each started paused, with a 26 tUSDT quote cap.
+
+| Market | Executor | Deployment block |
+| --- | --- | --- |
+| ETH | `0x09b991c2c8caa51d9eb9dd8752f7736c3b8eb9f3` | [36,513,236](https://testnet-explorer.hskchain.net/tx/0x9599131b8d4d97906f3144777d3f92340b2b8ee351e59b750d608eddadb09719) |
+| BTC | `0x03624577d050cd6c6b2120ae49b6abc27704ff63` | [36,513,255](https://testnet-explorer.hskchain.net/tx/0xc6c89bf0fb56581612f0910a653dc8e5186d0b89e547ce7e2f327d7098d992d4) |

@@ -1,4 +1,5 @@
 export const runs = {
+  "runs.testnet.deploymentReceipt": "Executor deployment receipt",
   "runs.testnet.title": "Testnet",
   "runs.testnet.chain": "HashKey Chain / 133",
   "runs.testnet.intro": "Read live HSKSwap quotes on HashKey Testnet and inspect the evidence for each execution leg.",

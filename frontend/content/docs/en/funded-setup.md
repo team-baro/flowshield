@@ -45,3 +45,12 @@ A window can finish with zero trades. Entry needs an eligible AI selection, a fr
 Open the [Testnet dashboard](/dashboard?view=testnet) for two live, block-pinned HSKSwap quotes. The dashboard reads chain 133. The ETH and BTC pools use test tokens. An execution appears after the operator publishes a matched testnet swap receipt and authenticated Global SIM fill. The mainnet dashboard has a separate ledger and publication.
 
 Use a test-only wallet, [test HSK for gas](https://docs.hskchain.net/docs/Build-on-HashKey-Chain/Tools/Faucet), input tokens from the displayed pool, and a [HashKey Global sandbox account](https://hashkeyglobal-apidoc.readme.io/reference/test-our-sandbox). A DEX buy also needs base inventory in the SIM account. Check that the exchange accepts a SIM IOC before starting a paired run. [Operator commands](https://github.com/team-baro/flowshield/blob/main/docs/testnet.md)
+
+## Confirmed testnet deployments
+
+The ETH and BTC executors were deployed on chain 133 and their runtime hashes were checked against the simulated constructor output. Each started paused, with a 26 tUSDT quote cap.
+
+| Market | Executor | Deployment block |
+| --- | --- | --- |
+| ETH | `0x09b991c2c8caa51d9eb9dd8752f7736c3b8eb9f3` | [36,513,236](https://testnet-explorer.hskchain.net/tx/0x9599131b8d4d97906f3144777d3f92340b2b8ee351e59b750d608eddadb09719) |
+| BTC | `0x03624577d050cd6c6b2120ae49b6abc27704ff63` | [36,513,255](https://testnet-explorer.hskchain.net/tx/0xc6c89bf0fb56581612f0910a653dc8e5186d0b89e547ce7e2f327d7098d992d4) |
